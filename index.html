@@ -595,7 +595,7 @@ const _gen=gen;gen=function(y,f,n){return SRC!='sim'&&LIVE.has(y+f)?LIVE.get(y+f
 const tv=v=>({time:Math.floor(Date.parse(v.datetime.length>10?v.datetime.replace(' ','T')+'Z':v.datetime+'T00:00:00Z')/1000),open:+v.open,high:+v.high,low:+v.low,close:+v.close});
 async function bFetch(y,f){let err;for(const h of ['https://data-api.binance.vision','https://api.binance.com']){try{const r=await fetch(`${h}/api/v3/klines?symbol=${BMAP[y]}&interval=${BIV[f]}&limit=500`);if(!r.ok)throw new Error('HTTP '+r.status);return(await r.json()).map(k=>({time:Math.floor(k[0]/1000),open:+k[1],high:+k[2],low:+k[3],close:+k[4]}))}catch(e){err=e}}throw err}
 async function tFetch(y,f,n){const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(TMAP[y])}&interval=${TIV[f]}&outputsize=${n||500}&timezone=UTC&apikey=${encodeURIComponent(KEY)}`),j=await r.json();if(j.status=='error'||!j.values)throw new Error(j.message||'No data returned');return j.values.slice().reverse().map(tv)}
-const mapOf=y=>SRC=='binance'?BMAP[y]:SRC=='oanda'?oMap(y):TMAP[y],getter=()=>SRC=='binance'?bFetch:SRC=='oanda'?oFetch:tFetch;
+const mapOf=y=>SRC=='binance'?BMAP[y]:TMAP[y],getter=()=>SRC=='binance'?bFetch:tFetch;
 function setStatus(m){LST.msg=m;const e=$('#livestat');if(e)e.textContent=m}
 function liveStop(){if(ws){const w=ws;ws=null;try{w.close()}catch(e){}}clearInterval(tPoll);liveKey=''}
 function applyTick(key,c){const arr=LIVE.get(key);if(!arr||key!=sym+tf||SRC=='sim')return;const l=arr[arr.length-1];
@@ -608,13 +608,12 @@ async function tPollFn(){try{const r=await fetch(`https://api.twelvedata.com/tim
 async function liveStart(){const key=SRC+sym+tf;if(SRC=='sim'){liveStop();setStatus('Simulated data');return}if(key==liveKey)return;if(key==failKey&&Date.now()-failAt<60000)return;liveStop();liveKey=key;
  if(!mapOf(sym)){setStatus(sym+' has no free live feed here, so it stays simulated.');return}
  if(SRC=='twelve'&&!KEY){setStatus('Enter your Twelve Data key in Settings.');liveKey='';return}
- if(SRC=='oanda'&&(!OA.tok||!OA.acct)){setStatus('Enter your OANDA token and account ID in Settings.');liveKey='';return}
  setStatus('Connecting...');
  try{const need=[...new Set([tf,tf=='1D'?'1W':'1D'])];
   await Promise.all(need.filter(f=>!LIVE.has(sym+f)).map(async f=>{LIVE.set(sym+f,await getter()(sym,f))}));
   if(key!=liveKey)return;AC.clear();FRc.clear();load();
-  if(SRC=='binance')bWS();else if(SRC=='oanda')tPoll=setInterval(oPollFn,5000);else tPoll=setInterval(tPollFn,20000);
-  setStatus('Live: '+(SRC=='binance'?'Binance '+BMAP[sym]:SRC=='oanda'?'OANDA '+oMap(sym)+(OA.env=='live'?'':' (practice)'):'Twelve Data '+TMAP[sym]));
+  if(SRC=='binance')bWS();else tPoll=setInterval(tPollFn,20000);
+  setStatus('Live: '+(SRC=='binance'?'Binance '+BMAP[sym]:'Twelve Data '+TMAP[sym]));
   if(SRC=='binance')Object.keys(BMAP).forEach(s=>[tf,'1D'].forEach(async f=>{if(LIVE.has(s+f))return;try{LIVE.set(s+f,await bFetch(s,f));AC.delete(s+f);panel()}catch(e){}}));
  }catch(e){liveKey='';failKey=key;failAt=Date.now();setStatus(e instanceof TypeError?'Could not reach the data provider. It is blocked in this preview, or you are offline. Showing simulated data.':'Live data error: '+e.message)}}
 function dataCard(){const o=(v,t)=>`<option value=${v} ${SRC==v?'selected':''}>${t}</option>`;
@@ -1126,7 +1125,7 @@ const paint=()=>{const on=anyOn();eb.textContent=on?'\uD83D\uDC41 Visible':'\uD8
 eb.addEventListener('click',()=>{HID=HID?0:1;ls.set('ie-hid',HID);sig='';try{draw()}catch(e){}paint()});
 document.addEventListener('click',()=>setTimeout(paint,0));paint()}
 /* ---- replay mode (Backtesting page): step through candles one by one ---- */
-{const REP=window.__REP={on:0,i:0,N:0,key:'',sp:1,tm:0,c:null};
+{const REP={on:0,i:0,N:0,key:'',sp:1,tm:0,c:null};
 const _genR=gen;gen=function(y,f,n){const d=_genR(y,f,n);if(REP.on&&y==sym&&f==tf){if(!REP.c||REP.c.base!==d||REP.c.n!==REP.i)REP.c={base:d,n:REP.i,arr:d.slice(0,REP.i)};return REP.c.arr}return d};
 const _atR=applyTick;applyTick=function(k,c){if(REP.on)return;return _atR(k,c)};
 box.insertAdjacentHTML('beforeend','<div id=rp style="display:none;position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:12;background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:6px 8px;gap:6px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.3)"><span id=rpl class=m style="font-size:11px;color:var(--mu);min-width:62px"></span><button class=b data-rp=back aria-label="Step back">\u23ee</button><button class=b data-rp=play aria-label="Play or pause">\u25b6</button><button class=b data-rp=fwd aria-label="Step forward">\u23ed</button><select id=rps aria-label="Replay speed"><option value=1>1x</option><option value=2>2x</option><option value=5>5x</option><option value=10>10x</option></select><button class=b data-rp=exit aria-label="Exit replay">\u2715</button></div>');
@@ -1147,49 +1146,6 @@ if(!ls.get('ie-v6',0)){Object.assign(IS,{fp:6,fn:14});FRc.clear();ls.set('ie-is'
 /* scanner follows Structure Lock so direction, score and levels agree */
 scanAll=function(){return Object.keys(SYMS).map(s=>{const r=sl(s,tf),a=AN(s,tf),d=r.d,n=d.length,fb=r.fib,f=fb?{up:fb.dir>0,hi:Math.max(fb.s,fb.t),lo:Math.min(fb.s,fb.t),l71:fb.e}:null;return{s,a:Object.assign({},a,{cur:d[n-1].close,bias:r.dir}),sc:score(a,{y:s,f:tf}),d,bias:r.dir,f,chg:(d[n-1].close/d[Math.max(0,n-51)].close-1)*100}})};
 {const _pSc=panel;panel=function(){_pSc();try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const r=sl(row.dataset.s,tf),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(r.dir>0?'up':r.dir<0?'dn':'');t.textContent=r.dir>0?'BUY':r.dir<0?'SELL':'FLAT'}if(m)m.textContent=r.score})})}catch(e){}}}
-/* ---- OANDA broker: candles, Take-setup orders and EA bot ---- */
-var OA=Object.assign({tok:'',acct:'',env:'practice',units:1000,trade:0,ea:0,max:3},ls.get('ie-oa',{})),OL=ls.get('ie-ol',[]),OAST='',eaBusy=0;
-const OAG={'1m':'M1','5m':'M5','15m':'M15','30m':'M30','1h':'H1','4h':'H4','1D':'D','1W':'W'};
-const oEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-function oMap(y){return y=='XAUUSD'?'XAU_USD':/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?y.slice(0,3)+'_'+y.slice(3):null}
-function OAH(){return OA.env=='live'?'https://api-fxtrade.oanda.com':'https://api-fxpractice.oanda.com'}
-async function oReq(p,body){const r=await fetch(OAH()+p,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+OA.tok,'Content-Type':'application/json','Accept-Datetime-Format':'UNIX'},body:body?JSON.stringify(body):undefined}),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errorMessage||'HTTP '+r.status);return j}
-function oc(c){return{time:Math.floor(+c.time),open:+c.mid.o,high:+c.mid.h,low:+c.mid.l,close:+c.mid.c}}
-async function oFetch(y,f,n){return(await oReq('/v3/instruments/'+oMap(y)+'/candles?granularity='+OAG[f]+'&count='+(n||500)+'&price=M')).candles.map(oc)}
-async function oPollFn(){try{const j=await oReq('/v3/instruments/'+oMap(sym)+'/candles?granularity='+OAG[tf]+'&count=2&price=M');j.candles.forEach(c=>applyTick(sym+tf,oc(c)))}catch(e){}eaCheck()}
-function oaRefresh(){const e=$('#oac');if(e)e.outerHTML=oaCard()}
-async function oOrder(su,auto){const ins=oMap(sym);if(!OA.tok||!OA.acct)throw new Error('Add your OANDA token and account ID in Settings.');if(!ins)throw new Error(sym+' is not tradable on OANDA here.');
- const px=D[D.length-1].close,L=su.dir>0;if(L?!(su.s<px&&px<su.t):!(su.t<px&&px<su.s))throw new Error('Price is outside the stop and target, so the order was skipped.');
- const d=/JPY/.test(ins)||ins=='XAU_USD'?3:5,u=Math.max(1,Math.round(OA.units))*(L?1:-1);
- const j=await oReq('/v3/accounts/'+OA.acct+'/orders',{order:{type:'MARKET',instrument:ins,units:String(u),timeInForce:'FOK',positionFill:'DEFAULT',stopLossOnFill:{price:su.s.toFixed(d)},takeProfitOnFill:{price:su.t.toFixed(d)}}});
- const f=j.orderFillTransaction;if(!f)throw new Error((j.orderCancelTransaction&&j.orderCancelTransaction.reason)||'Order was not filled');
- OL.unshift({t:Date.now(),d:L?'Long':'Short',s:sym,u:u,p:f.price,auto:auto});OL.length=Math.min(OL.length,20);ls.set('ie-ol',OL);return f}
-function eaKey(r,su){return[sym,tf,su.dir,r.fib.oneB,r.fib.zeroB].join('|')}
-async function eaCheck(){if(!OA.ea||!OA.tok||eaBusy||SRC!='oanda'||(window.__REP&&window.__REP.on))return;const ins=oMap(sym);if(!ins)return;
- const r=sl(sym,tf);if(!r.fib||!r.T||r.score<O.min)return;const su=setup();if(!su||!su.locked)return;
- const key=eaKey(r,su),done=ls.get('ie-eak',[]);if(done.includes(key))return;
- const day=new Date().toISOString().slice(0,10),cnt=ls.get('ie-eac',{d:day,n:0});if(cnt.d!=day){cnt.d=day;cnt.n=0}if(cnt.n>=OA.max)return;
- eaBusy=1;try{done.push(key);ls.set('ie-eak',done.slice(-200));
-  const ot=await oReq('/v3/accounts/'+OA.acct+'/openTrades');if(ot.trades.some(t=>t.instrument==ins))return;
-  const f=await oOrder(su,1);cnt.n++;ls.set('ie-eac',cnt);toast('EA: '+(su.dir>0?'bought ':'sold ')+sym+' @ '+f.price);oaRefresh()}catch(e){toast('EA: '+e.message)}finally{eaBusy=0}}
-function oaCard(){const ck=(k,l)=>'<label class=kv><span>'+l+'</span><input type=checkbox data-oa='+k+' '+(OA[k]?'checked':'')+'></label>';
- return'<div class=card id=oac><div class=hd>OANDA BROKER</div><select data-oa=env style="width:100%;margin-top:8px"><option value=practice '+(OA.env!='live'?'selected':'')+'>Practice account (demo money)</option><option value=live '+(OA.env=='live'?'selected':'')+'>Live account (real money)</option></select>'
- +'<input data-oa=tok type=password placeholder="API token" value="'+oEsc(OA.tok)+'" style="width:100%;margin-top:8px"><input data-oa=acct placeholder="Account ID, e.g. 101-004-1234567-001" value="'+oEsc(OA.acct)+'" style="width:100%;margin-top:8px">'
- +'<div class=kv><span>Units per trade</span><input type=number min=1 data-oa=units value='+OA.units+' style="width:90px"></div>'+ck('trade','Send Take setup to OANDA')+ck('ea','EA bot: auto-trade new setups')
- +'<div class=kv><span>EA max trades per day</span><input type=number min=1 max=20 data-oa=max value='+OA.max+' style="width:70px"></div><button class=b data-oa-test>Test connection</button><p id=oast style="color:var(--mu)">'+oEsc(OAST)+'</p>'
- +OL.slice(0,5).map(o=>'<div class=kv><span>'+o.d+' '+o.s+' '+o.u+(o.auto?' (EA)':'')+'</span><span>'+o.p+'</span></div>').join('')
- +'<small style="color:var(--mu)">Use a practice account first. The token stays in this browser only; never put it in your GitHub files. The EA trades only new setups on the chart you have open, while this app is open and the data source is OANDA. It places one trade per setup, skips a pair that already has an open trade, and stops at the daily limit. Trading carries risk of loss.</small></div>'}
-{const _dc=dataCard;dataCard=function(){return _dc().replace('</select>','<option value=oanda '+(SRC=='oanda'?'selected':'')+'>OANDA (broker feed, needs API token)</option></select>')+oaCard()}}
-$('#page').addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.oa;if(!k)return;
- if(t.type=='checkbox'){if(t.checked&&k=='ea'&&OA.env=='live'&&!confirm('This is a LIVE account. The EA will place real orders. Continue?')){t.checked=false;return}
-  if(t.checked&&k=='ea'){const r=sl(sym,tf),su=setup();if(r.fib&&su){const d=ls.get('ie-eak',[]);d.push(eaKey(r,su));ls.set('ie-eak',d)}}OA[k]=t.checked?1:0}
- else OA[k]=(k=='units'||k=='max')?Math.max(1,Math.round(+t.value)||1):t.value.trim();
- ls.set('ie-oa',OA);if(SRC=='oanda'&&(k=='tok'||k=='acct'||k=='env')){liveStop();failKey='';LIVE.clear();AC.clear();FRc.clear();go(view)}});
-$('#page').addEventListener('click',async e=>{if(!e.target.matches||!e.target.matches('[data-oa-test]'))return;const s=$('#oast');s.textContent='Testing...';try{const j=await oReq('/v3/accounts/'+OA.acct+'/summary');OAST='Connected. Balance '+j.account.balance+' '+j.account.currency}catch(x){OAST=x instanceof TypeError?'Could not reach OANDA. It may be blocked, you may be offline, or the browser refused the request.':x.message}s.textContent=OAST});
-$('#bar').addEventListener('click',async e=>{const b=e.target.closest&&e.target.closest('[data-t=take]');if(!b||!OA.trade)return;const su=setup();if(!su)return;
- if(!OA.tok||!OA.acct){toast('Add your OANDA token and account ID in Settings.');return}
- if(!confirm((su.dir>0?'BUY ':'SELL ')+OA.units+' '+sym+' on your '+(OA.env=='live'?'LIVE':'practice')+' OANDA account?\nStop '+su.s.toFixed(5)+'  Target '+su.t.toFixed(5)))return;
- try{const f=await oOrder(su,0);toast('Order filled @ '+f.price);oaRefresh()}catch(x){toast('Order failed: '+x.message)}},true);
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
