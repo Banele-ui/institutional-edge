@@ -434,7 +434,7 @@ function pt(x,y,nm){const lg=chart.timeScale().coordinateToLogical(x)??0;let p=s
 const far=(a,b,both)=>{let dx=b[0]-a[0],dy=b[1]-a[1];const l=Math.hypot(dx,dy)||1;dx/=l;dy/=l;return[both?[a[0]-dx*6000,a[1]-dy*6000]:a,[b[0]+dx*6000,b[1]+dy*6000]]};
 function lab(t,x,y,al,R){cx.textAlign=al;if(al=='left'){const w=cx.measureText(t).width;if(x+w>R-2)x=R-w-3}cx.fillText(t,x,y);cx.textAlign='left'}
 const pctf=(o,r)=>o.pct===false?String(r):(+(r*100).toFixed(1))+'%';
-function drawU(){const W=box.clientWidth,H=box.clientHeight,dpr=Math.min(devicePixelRatio||1,2),R=W-chart.priceScale('right').width(),dp=SYMS[sym][2],st=TFS[tf],Y=p=>series.priceToCoordinate(p)??0;
+function drawU(){PT=[];const W=box.clientWidth,H=box.clientHeight,dpr=Math.min(devicePixelRatio||1,2),R=W-chart.priceScale('right').width(),dp=SYMS[sym][2],st=TFS[tf],Y=p=>series.priceToCoordinate(p)??0;
  cx.setTransform(dpr,0,0,dpr,0,0);cx.save();cx.beginPath();cx.rect(0,0,R,H-28);cx.clip();cx.font='11px JetBrains Mono';cx.textBaseline='middle';
  const all=lst().slice();if(pd){const g=pd.ghost||pd.p[pd.n-1];all.push({...pd,id:'ghost',p:pd.k=='brush'?pd.p.concat([g]):pd.p.slice(0,pd.n).concat(Array(Math.max(1,pd.need-pd.n)).fill(g))})}
  const bgc=th=='dark'?'#131722':'#ffffff';
@@ -461,16 +461,21 @@ function drawU(){const W=box.clientWidth,H=box.clientHeight,dpr=Math.min(deviceP
   case'fibx':{cx.globalAlpha=.5;L(a,b);L(b,d);cx.globalAlpha=1;const LV=o.lv||FIBX,pf=r=>o.p[2].p+(o.p[1].p-o.p[0].p)*r,ys=LV.map(r=>Y(pf(r)));
  cx.save();cx.fillStyle=o.fc||c;cx.globalAlpha=fo??.12;for(let i=1;i<ys.length;i++)cx.fillRect(d[0],Math.min(ys[i],ys[i-1]),R-d[0],Math.abs(ys[i]-ys[i-1]));cx.restore();
  LV.forEach((r,i)=>{const y=ys[i];L([d[0],y],[R,y]);if(!nl)lab(pctf(o,r)+(o.sp?'  '+pf(r).toFixed(dp):''),R-6,y-8,'right',R)});break}
-  case'long':case'short':{const e=o.p[0].p,tg=o.p[1].p,sp=o.p[2]?o.p[2].p:e-(tg-e)/2,yS=Y(sp),x1=Math.min(a[0],b[0]),x2=Math.max(a[0],b[0],x1+90);
-   cx.fillStyle='rgba(38,166,154,.2)';cx.fillRect(x1,Math.min(a[1],b[1]),x2-x1,Math.abs(a[1]-b[1]));cx.fillStyle='rgba(239,83,80,.2)';cx.fillRect(x1,Math.min(a[1],yS),x2-x1,Math.abs(a[1]-yS));
-   L([x1,a[1]],[x2,a[1]]);cx.strokeStyle='#26a69a';L([x1,b[1]],[x2,b[1]]);cx.strokeStyle='#ef5350';L([x1,yS],[x2,yS]);cx.fillStyle=c;
-   bb(x1,Math.min(a[1],b[1],yS),x2,Math.max(a[1],b[1],yS));break}
+  case'long':case'short':{const e=o.p[0].p,tg=o.p[1].p,sp=o.p[2]?o.p[2].p:e-(tg-e)/2,yE=a[1],yT=b[1],yS=Y(sp),x1=Math.min(a[0],b[0]),x2=Math.max(a[0],b[0],x1+90),RD='#E24B4A',GR='#1D9E75',cur=D.length?D[D.length-1].close:e,sg=tg>=e?1:-1;
+   cx.save();cx.globalAlpha=.32;cx.fillStyle=RD;cx.fillRect(x1,Math.min(yE,yS),x2-x1,Math.abs(yE-yS));cx.globalAlpha=.12;cx.fillStyle=GR;cx.fillRect(x1,Math.min(yE,yT),x2-x1,Math.abs(yE-yT));
+   if((cur-e)*sg>0){const yc=Y(sg>0?Math.min(cur,tg):Math.max(cur,tg));cx.globalAlpha=.34;cx.fillRect(x1,Math.min(yE,yc),x2-x1,Math.abs(yE-yc))}cx.restore();
+   cx.strokeStyle=RD;L([x1,yS],[x2,yS]);cx.strokeStyle=GR;L([x1,yT],[x2,yT]);cx.strokeStyle=th=='dark'?'#9aa0ac':'#6b7280';L([x1,yE],[x2,yE]);cx.fillStyle=c;
+   PT.push({y:yS,t:sp.toFixed(dp),f:RD},{y:yE,t:e.toFixed(dp),f:'#6b7280'},{y:yT,t:tg.toFixed(dp),f:GR});
+   bb(x1,Math.min(yE,yT,yS),x2,Math.max(yE,yT,yS));break}
   case'meas':{const up=o.p[1].p>=o.p[0].p;cx.fillStyle=up?'rgba(38,166,154,.18)':'rgba(239,83,80,.18)';cx.fillRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);cx.strokeStyle=up?'#26a69a':'#ef5350';cx.setLineDash([4,3]);cx.strokeRect(a[0],a[1],b[0]-a[0],b[1]-a[1]);cx.setLineDash([]);cx.fillStyle=cx.strokeStyle;
    cx.fillText(`${(o.p[1].p-o.p[0].p).toFixed(dp)} (${((o.p[1].p/o.p[0].p-1)*100).toFixed(2)}%)  ${Math.round((o.p[1].t-o.p[0].t)/st)} bars`,Math.min(a[0],b[0])+4,(a[1]+b[1])/2);bb(a[0],a[1],b[0],b[1]);break}}
   cx.setLineDash([]);
   if(sel)P.forEach(([x,y],i)=>{const hx=o.k=='hline'?Math.min(Math.max(x,12),R-12):x;cx.beginPath();cx.arc(hx,y,5,0,7);cx.fillStyle=bgc;cx.fill();cx.strokeStyle=c;cx.lineWidth=2;cx.stroke();o._h.push([hx,y,i])})});
  if(pd)pd.p.slice(0,pd.n).forEach(q=>{cx.beginPath();cx.arc(tx(q.t)??0,Y(q.p),6,0,7);cx.fillStyle=pd.c;cx.fill();cx.strokeStyle='#fff';cx.lineWidth=2;cx.stroke()});
- if(dt!='cur'&&xhair){cx.save();const dk=th=='dark';cx.strokeStyle=dk?'rgba(209,212,220,.6)':'rgba(19,23,34,.5)';cx.lineWidth=1;cx.setLineDash([4,3]);cx.beginPath();cx.moveTo(0,xhair[1]);cx.lineTo(R,xhair[1]);cx.moveTo(xhair[0],0);cx.lineTo(xhair[0],H-28);cx.stroke();cx.setLineDash([]);const pr=series.coordinateToPrice(xhair[1]);if(pr!=null){const tt=pr.toFixed(dp),w=cx.measureText(tt).width+10;cx.fillStyle=dk?'#d1d4dc':'#131722';cx.fillRect(R-w,xhair[1]-9,w,18);cx.fillStyle=dk?'#131722':'#ffffff';cx.textAlign='left';cx.fillText(tt,R-w+5,xhair[1])}cx.restore()}cx.restore();const h=$('#hint');if(dt!='cur'||pd){const T=TD[pd?pd.k:dt];h.style.display='block';h.textContent=T[3]==0?T[2]+': drag on the chart':pd?`${T[2]}: tap point ${pd.n+1} of ${T[3]}`:`${T[2]}: tap point 1${T[3]>1?' of '+T[3]:''}`}else h.style.display='none'}
+ if(dt!='cur'&&xhair){cx.save();const dk=th=='dark';cx.strokeStyle=dk?'rgba(209,212,220,.6)':'rgba(19,23,34,.5)';cx.lineWidth=1;cx.setLineDash([4,3]);cx.beginPath();cx.moveTo(0,xhair[1]);cx.lineTo(R,xhair[1]);cx.moveTo(xhair[0],0);cx.lineTo(xhair[0],H-28);cx.stroke();cx.setLineDash([]);const pr=series.coordinateToPrice(xhair[1]);if(pr!=null){const tt=pr.toFixed(dp),w=cx.measureText(tt).width+10;cx.fillStyle=dk?'#d1d4dc':'#131722';cx.fillRect(R-w,xhair[1]-9,w,18);cx.fillStyle=dk?'#131722':'#ffffff';cx.textAlign='left';cx.fillText(tt,R-w+5,xhair[1])}cx.fillStyle='#2962ff';cx.beginPath();cx.arc(xhair[0],xhair[1],5,0,7);cx.fill();cx.lineWidth=2;cx.strokeStyle=dk?'#131722':'#ffffff';cx.stroke();cx.restore()}cx.restore();
+ cx.save();cx.font='11px JetBrains Mono';cx.textBaseline='middle';cx.textAlign='left';PT.forEach(q=>{cx.fillStyle=q.f;cx.fillRect(R+1,q.y-10,W-R-2,20);cx.fillStyle='#ffffff';cx.fillText(q.t,R+6,q.y)});
+ if(dt!='cur'&&xhair&&D.length){const lg=chart.timeScale().coordinateToLogical(xhair[0]);if(lg!=null){const d=new Date((D[0].time+Math.round(lg)*st)*1000),p2=n=>String(n).padStart(2,'0'),tt=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getUTCDay()]+' '+d.getUTCDate()+' '+['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getUTCMonth()]+" '"+String(d.getUTCFullYear()).slice(2)+(st<86400?'  '+p2(d.getUTCHours())+':'+p2(d.getUTCMinutes()):''),w=cx.measureText(tt).width+14,x=Math.max(2,Math.min(W-w-2,xhair[0]-w/2)),dk=th=='dark';cx.fillStyle=dk?'#d1d4dc':'#131722';cx.fillRect(x,H-26,w,22);cx.fillStyle=dk?'#131722':'#ffffff';cx.fillText(tt,x+7,H-15)}}
+ cx.restore();const h=$('#hint');if(dt!='cur'||pd){const T=TD[pd?pd.k:dt];h.style.display='block';h.textContent=T[3]==0?T[2]+': drag on the chart':pd?`${T[2]}: tap point ${pd.n+1} of ${T[3]}`:`${T[2]}: tap point 1${T[3]>1?' of '+T[3]:''}`}else h.style.display='none'}
 const dseg=(x,y,s)=>{const[x1,y1,x2,y2]=s,dx=x2-x1,dy=y2-y1,l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-x1)*dx+(y-y1)*dy)/l));return Math.hypot(x-(x1+t*dx),y-(y1+t*dy))};
 function hit(x,y){const l=lst(),s=l.find(o=>o.id==selU);if(s)for(const h of s._h||[])if(Math.hypot(x-h[0],y-h[1])<18)return{o:s,h:h[2]};
  for(let i=l.length-1;i>=0;i--){const o=l[i];if((o._s||[]).some(g=>dseg(x,y,g)<10)||(o._b&&x>=o._b[0]&&x<=o._b[2]&&y>=o._b[1]&&y<=o._b[3]))return{o,h:null}}return null}
@@ -681,7 +686,7 @@ document.addEventListener('visibilitychange',()=>ls.set('ie-run',document.hidden
 if(wasCrash){ls.set('ie-ud-bak',UD);UD={};saveU();Object.keys(L).forEach(k=>L[k]=0);ls.set('ie-ind',L);Object.assign(IS,PRE.clean);ls.set('ie-is',IS);
  setTimeout(()=>toast('The page closed unexpectedly last time, so indicators and drawings were switched off. Turn indicators back on from ƒx.'),900)}
 /* ---- fib gating, separate BOS / CHoCH, daily alignment, cross line ---- */
-let xhair=null;
+let xhair=null,PT=[];
 function fibShown(){const f=A&&A.fib;if(!f)return null;const c=score(A,null).ch;return c.bos&&c.choch&&c.fvg&&(f.up?1:-1)==A.bias?f:null}
 {const v={...L},old=v.struct;Object.keys(L).forEach(k=>delete L[k]);['bos','choch','ob','fvg','liq','fib','zone','sig','fractal'].forEach(k=>{L[k]=v[k]??((k=='bos'||k=='choch')?(old??1):1)});LN.bos='BOS';LN.choch='CHoCH';delete LN.struct;ls.set('ie-ind',L)}
 /* ---- full symbol list: groups, names, sizes, live maps, searchable watchlist ---- */
