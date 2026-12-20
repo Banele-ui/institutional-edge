@@ -1171,9 +1171,9 @@ if(!ls.get('ie-v6',0)){Object.assign(IS,{fp:6,fn:14});FRc.clear();ls.set('ie-is'
 /* scanner follows Structure Lock so direction, score and levels agree */
 scanAll=function(){return Object.keys(SYMS).map(s=>{const r=sl(s,tf),a=AN(s,tf),d=r.d,n=d.length,fb=r.fib,f=fb?{up:fb.dir>0,hi:Math.max(fb.s,fb.t),lo:Math.min(fb.s,fb.t),l71:fb.e}:null;return{s,a:Object.assign({},a,{cur:d[n-1].close,bias:r.dir}),sc:score(a,{y:s,f:tf}),d,bias:r.dir,f,chg:(d[n-1].close/d[Math.max(0,n-51)].close-1)*100}})};
 {const _pSc=panel;panel=function(){_pSc();try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const r=sl(row.dataset.s,tf),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(r.dir>0?'up':r.dir<0?'dn':'');t.textContent=r.dir>0?'BUY':r.dir<0?'SELL':'FLAT'}if(m)m.textContent=r.score})})}catch(e){}}}
-/* ---- Headway MT5 through MetaApi: Take setup orders and EA bot (isolated so a failure cannot stop the app) ---- */
+/* ---- Headway MT5 through MetaApi: Take setup orders (isolated so a failure cannot stop the app) ---- */
 (function(){try{
-const HW=Object.assign({tok:'',acct:'',reg:'new-york',suf:'',lots:0.01,env:'demo',trade:0,ea:0,max:3},ls.get('ie-hw',{}));
+const HW=Object.assign({tok:'',acct:'',reg:'new-york',suf:'',lots:0.01,env:'demo',trade:0},ls.get('ie-hw',{}));
 let HL=ls.get('ie-hl',[]),HST='',busy=0;
 const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const base=()=>'https://mt-client-api-v1.'+HW.reg+'.agiliumtrade.ai/users/current/accounts/'+encodeURIComponent(HW.acct);
@@ -1185,14 +1185,6 @@ async function order(su,auto){const s=ins(sym);if(!HW.tok||!HW.acct)throw new Er
  const d=dg(sym),j=await req('/trade',{actionType:L?'ORDER_TYPE_BUY':'ORDER_TYPE_SELL',symbol:s,volume:+HW.lots,stopLoss:+su.s.toFixed(d),takeProfit:+su.t.toFixed(d)});
  if(!(j.stringCode=='TRADE_RETCODE_DONE'||j.numericCode==10009||j.numericCode==10008))throw new Error(j.message||j.stringCode||'The order was not accepted');
  HL.unshift({t:Date.now(),d:L?'Long':'Short',s:sym,l:+HW.lots,p:px,auto:!!auto});HL.length=Math.min(HL.length,20);ls.set('ie-hl',HL);return j}
-const key=(r,su)=>[sym,tf,su.dir,r.fib.oneB,r.fib.zeroB].join('|');
-async function eaCheck(){if(!HW.ea||!HW.tok||busy||!isLive(sym,tf)||(window.__REP&&window.__REP.on))return;const s=ins(sym);if(!s)return;
- const r=sl(sym,tf);if(!r.fib||!r.T||r.score<O.min)return;const su=setup();if(!su||!su.locked)return;
- const k=key(r,su),done=ls.get('ie-hk',[]);if(done.includes(k))return;
- const day=new Date().toISOString().slice(0,10),c=ls.get('ie-hc',{d:day,n:0});if(c.d!=day){c.d=day;c.n=0}if(c.n>=HW.max)return;
- busy=1;try{done.push(k);ls.set('ie-hk',done.slice(-200));
-  const ps=await req('/positions');if(ps.some(p=>p.symbol==s))return;
-  await order(su,1);c.n++;ls.set('ie-hc',c);toast('EA: '+(su.dir>0?'bought ':'sold ')+sym);refresh()}catch(e){toast('EA: '+e.message)}finally{busy=0}}
 function refresh(){const e=$('#hwc');if(e)e.outerHTML=card()}
 function card(){const ck=(k,l)=>'<label class=kv><span>'+l+'</span><input type=checkbox data-hw='+k+' '+(HW[k]?'checked':'')+'></label>',o=(v,t,c)=>'<option value='+v+' '+(c==v?'selected':'')+'>'+t+'</option>';
  const day=new Date().toISOString().slice(0,10),n=(ls.get('ie-hc',{d:day,n:0}).d==day?ls.get('ie-hc',{n:0}).n:0);
@@ -1202,20 +1194,16 @@ function card(){const ck=(k,l)=>'<label class=kv><span>'+l+'</span><input type=c
  +'<select data-hw=reg style="width:100%;margin-top:8px">'+o('new-york','Region: New York',HW.reg)+o('london','Region: London',HW.reg)+o('singapore','Region: Singapore',HW.reg)+'</select>'
  +'<div class=kv><span>Symbol suffix</span><input data-hw=suf placeholder="none" value="'+esc(HW.suf)+'" style="width:90px"></div>'
  +'<div class=kv><span>Lots per trade</span><input type=number step=0.01 min=0.01 data-hw=lots value='+HW.lots+' style="width:90px"></div>'
- +ck('trade','Send Take setup to Headway')+ck('ea','EA bot: auto-trade new setups')
- +'<div class=kv><span>EA max trades per day</span><input type=number min=1 max=20 data-hw=max value='+HW.max+' style="width:70px"></div>'
+ +ck('trade','Send Take setup to Headway')
  +'<button class=b data-hw-test>Test connection</button><p id=hwst style="color:var(--mu)">'+esc(HST)+'</p>'
- +(HW.ea?'<div class=kv><span>EA running on '+sym+' '+tf+'</span><span>'+n+' of '+HW.max+' today</span></div><button class=b data-hw-stop>Stop EA now</button>':'')
  +HL.slice(0,5).map(x=>'<div class=kv><span>'+x.d+' '+x.s+' '+x.l+(x.auto?' (EA)':'')+'</span><span>'+x.p+'</span></div>').join('')
- +'<small style="color:var(--mu)">Connect your Headway MT5 account at metaapi.cloud first and use your demo account. The token stays in this browser only; never put it in your GitHub files. The EA works only while this app is open, on the chart you have open, and trades each setup once. Trading carries risk of loss.</small></div>'}
+ +'<small style="color:var(--mu)">Connect your Headway MT5 account at metaapi.cloud first and use your demo account. The token stays in this browser only; never put it in your GitHub files. Trading carries risk of loss.</small></div>'}
 {const _dc=dataCard;dataCard=function(){return _dc()+card()}}
 $('#page').addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.hw;if(!k)return;
- if(t.type=='checkbox'){if(t.checked&&k=='ea'&&HW.env=='live'&&!confirm('This is a LIVE account. The EA will place real orders. Continue?')){t.checked=false;return}
-  if(t.checked&&k=='ea'){const r=sl(sym,tf),su=setup();if(r.fib&&su){const d=ls.get('ie-hk',[]);d.push(key(r,su));ls.set('ie-hk',d)}}HW[k]=t.checked?1:0}
+ if(t.type=='checkbox'){HW[k]=t.checked?1:0}
  else if(k=='lots')HW[k]=Math.max(.01,+t.value||.01);else if(k=='max')HW[k]=Math.max(1,Math.round(+t.value)||1);else HW[k]=t.value.trim();
- ls.set('ie-hw',HW);if(k=='ea')refresh()});
+ ls.set('ie-hw',HW);});
 $('#page').addEventListener('click',async e=>{const t=e.target;if(!t.matches)return;
- if(t.matches('[data-hw-stop]')){HW.ea=0;ls.set('ie-hw',HW);refresh();return}
  if(!t.matches('[data-hw-test]'))return;const s=$('#hwst');s.textContent='Testing...';
  try{const j=await req('/account-information');HST='Connected. Balance '+j.balance+' '+j.currency}catch(x){HST=x instanceof TypeError?'Could not reach MetaApi. It may be blocked, you may be offline, or the browser refused the request.':x.message}s.textContent=HST});
 function sheet(su){let e=$('#hwsh');if(!e){e=document.createElement('div');e.id='hwsh';document.body.appendChild(e)}
@@ -1228,7 +1216,6 @@ function sheet(su){let e=$('#hwsh');if(!e){e=document.createElement('div');e.id=
  $('#hwo').onclick=async()=>{const m=$('#hwmsg');$('#hwo').disabled=true;m.textContent='Sending...';try{await order(su,0);toast('Order sent to Headway');close();refresh()}catch(x){m.style.color='#ff9a9a';m.textContent=x instanceof TypeError?'Could not reach MetaApi.':x.message;$('#hwo').disabled=false}}}
 window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-t=take],[data-cta=take]');if(!b||!HW.trade)return;const su=setup();if(!su)return;
  if(!HW.tok||!HW.acct){toast('Add your MetaApi token and account ID in Settings.');return}sheet(su)},true);
-setInterval(()=>{eaCheck().catch(()=>{})},15000);
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Headway setup: '+err.message}))}})();
 /* ---- Alert when price touches the 0.71 level ---- */
 (function(){try{
@@ -1246,6 +1233,51 @@ window.addEventListener('click',async e=>{const b=e.target.closest&&e.target.clo
  sync()},true);
 setInterval(check,2000);
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Alert setup: '+err.message}))}})();
+/* ---- Client and Admin sections (own block so a failure cannot stop the app) ---- */
+(function(){try{
+const ex=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const AD=Object.assign({server:'',email:'',plan:'One-time license',token:''},ls.get('ie-adm',{}));
+let ANN=ls.get('ie-ann',{on:0,text:''}),LIC=ls.get('ie-lic',{key:'',st:'none',plan:''}),open=false,msg={},srvAnn='',cl=[];
+const save=()=>ls.set('ie-adm',AD),U=p=>AD.server.trim().replace(/\/+$/,'')+p,V=id=>($(id)||{}).value||'';
+const sha=async p=>{if(window.crypto&&crypto.subtle){const b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('ie|'+p));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,'0')).join('')}let h=5381;for(const c of 'ie|'+p)h=(h*33^c.charCodeAt(0))>>>0;return'x'+h};
+const again=()=>go(view);
+async function jf(path,o){const r=await fetch(U(path),o),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.message||'HTTP '+r.status);return j}
+const net=x=>x instanceof TypeError?'Could not reach the server. Check the address and your connection.':x.message;
+function client(){const st=LIC.st=='active'?'Active':LIC.st=='saved'?'Saved, not verified':LIC.st=='invalid'?'Not valid':'Not activated',a=(ANN.on&&ANN.text)?ANN.text:srvAnn,dev=window.matchMedia&&matchMedia('(display-mode: standalone)').matches;
+ return(a?'<div class=card><b>Announcement</b><p>'+ex(a)+'</p></div>':'')
+ +'<div class=card id=lic><b>License</b><div class=kv><span>Status</span><span>'+st+'</span></div><div class=kv><span>Plan</span><span>'+ex(LIC.plan||AD.plan)+'</span></div><input id=lk placeholder="Enter your license key" value="'+ex(LIC.key)+'" style="width:100%;margin-top:8px"><div style="display:flex;gap:8px;margin-top:8px"><button class=b data-cl=act>Activate</button>'+(LIC.key?'<button class=b data-cl=rm>Remove key</button>':'')+'</div><p id=lmsg style="color:var(--mu)">'+ex(msg.lic||'')+'</p><small style="color:var(--mu)">'+(AD.server?'Keys are checked with the license server.':'Until the license server is set up, a key is only saved on this phone.')+'</small></div>'
+ +'<div class=card><b>Account and support</b><div class=kv><span>Support email</span><span>'+(AD.email?'<a href="mailto:'+ex(AD.email)+'">'+ex(AD.email)+'</a>':'Not set yet')+'</span></div><div class=kv><span>Installed as app</span><span>'+(dev?'Yes':'No')+'</span></div><div class=kv><span>Chart</span><span>'+ex(sym+' '+tf)+'</span></div><button class=b data-cl=copy>Copy support info</button><p id=cmsg style="color:var(--mu)"></p></div>'
+ +'<div class=card><b>Install and update</b><p><b>Android (Chrome):</b> tap the three dots, then Install app. <b>iPhone (Safari):</b> tap Share, then Add to Home Screen.</p><p><b>Updating:</b> close the app fully and open it again. If an old version still shows, tap the button below, or open the site in a private tab.</p><button class=b data-cl=upd>Reload latest version</button></div>'
+ +'<div class=card><b>Terms and risk disclaimer</b><p>This app is a charting and analysis tool. It does not give financial, investment or trading advice and does not recommend that you buy or sell anything. Setups, scores, levels and alerts are produced by fixed rules and can be wrong.</p><p>Trading forex, gold, crypto and other leveraged products carries a high risk of loss, and you can lose more than you expect. Past results and backtests do not predict future results. Never trade money you cannot afford to lose, and practise on a demo account first.</p><p>Prices may be simulated, delayed or inaccurate. The app is provided as is, with no guarantee that it will be available, error free or profitable. You are responsible for every decision and trade you make.</p><label class=kv><span>I have read and accept these terms</span><input type=checkbox data-cl=terms '+(ls.get('ie-terms',0)?'checked':'')+'></label></div>'}
+function admin(){const h=ls.get('ie-adm-h','');
+ if(!h)return'<div class=card><b>Admin</b><p>Create a PIN to protect this section (4 to 8 digits).</p><input id=np type=password inputmode=numeric maxlength=8 placeholder="New PIN" style="width:100%"><button class=b data-ad=setpin style="margin-top:8px">Set PIN</button><p style="color:var(--mu)">'+ex(msg.pin||'')+'</p></div>';
+ if(!open)return'<div class=card><b>Admin</b><p>Enter your PIN.</p><input id=ep type=password inputmode=numeric maxlength=8 placeholder="PIN" style="width:100%"><button class=b data-ad=unlock style="margin-top:8px">Unlock</button><p style="color:var(--mu)">'+ex(msg.pin||'')+'</p><small style="color:var(--mu)">This PIN only hides the screen on this phone. It is not strong security.</small></div>';
+ return'<div class=card><div class=kv><b>Admin</b><button class=b data-ad=lock>Lock</button></div></div>'
+ +'<div class=card><b>Announcement for clients</b><label class=kv><span>Show on the Client page</span><input type=checkbox id=ao '+(ANN.on?'checked':'')+'></label><textarea id=at rows=3 placeholder="Message for clients" style="width:100%;margin-top:8px">'+ex(ANN.text)+'</textarea><button class=b data-ad=ann style="margin-top:8px">Save announcement</button><p style="color:var(--mu)">'+ex(msg.ann||'')+'</p><small style="color:var(--mu)">Shown on this phone only. With a license server, clients also get its /announcement text.</small></div>'
+ +'<div class=card><b>License server and support</b><input id=sv placeholder="https://your-server.example.com" value="'+ex(AD.server)+'" style="width:100%"><input id=se placeholder="Support email" value="'+ex(AD.email)+'" style="width:100%;margin-top:8px"><input id=sp placeholder="Plan name" value="'+ex(AD.plan)+'" style="width:100%;margin-top:8px"><input id=st type=password placeholder="Admin token (for the client list)" value="'+ex(AD.token)+'" style="width:100%;margin-top:8px"><div style="display:flex;gap:8px;margin-top:8px"><button class=b data-ad=savecfg>Save</button><button class=b data-ad=test>Test server</button></div><p style="color:var(--mu)">'+ex(msg.srv||'')+'</p><small style="color:var(--mu)">The server should answer GET /health with ok, POST /validate with the key and reply valid and plan, and GET /announcement with text. The server, not this app, talks to Whop.</small></div>'
+ +'<div class=card><b>Clients</b>'+(AD.server?'<button class=b data-ad=clients>Load client list</button>':'<p style="color:var(--mu)">Connect a license server first. Your buyers will be listed here once it exists.</p>')+'<p style="color:var(--mu)">'+ex(msg.cl||'')+'</p>'+cl.map(c=>'<div class=kv><span>'+ex(c.email||c.name||c.key||'Client')+'</span><span>'+ex(c.status||'')+'</span></div>').join('')+'</div>'}
+const _pc=page;page=v=>v=='Client'?client():v=='Admin'?admin():_pc(v);
+PAGES.push('Client','Admin');Object.assign(IC,{Client:'\u263a',Admin:'\u26bf'});
+$('#links').innerHTML='<button class=cta data-cta=take title="Take setup"><i>+</i><span>Take setup</span></button><button class=cta2 data-cta=watch title="Watch symbol"><i>\u2605</i><span>Watch symbol</span></button><div style="height:10px"></div>'+PAGES.map(p=>`<button title="${p}" aria-label="${p}" data-v="${p}"><i>${IC[p]}</i><span>${p}</span></button>`).join('')+'<button title="Light or dark theme" data-th><i>\u25d0</i><span>Theme</span></button><button title="Collapse sidebar" data-col><i>\u2039</i><span>Collapse</span></button>';
+const _gC=go;go=function(v){_gC(v);if(v=='Client'&&AD.server)jf('/announcement').then(j=>{if(j&&j.text&&j.text!=srvAnn&&view=='Client'){srvAnn=j.text;again()}}).catch(()=>{})};
+$('#page').addEventListener('click',async e=>{const t=e.target,c=t.dataset&&t.dataset.cl,a=t.dataset&&t.dataset.ad;if(!c&&!a)return;
+ try{
+ if(c=='terms'){ls.set('ie-terms',t.checked?Date.now():0);return}
+ if(c=='act'){const k=V('#lk').trim();if(!k){msg.lic='Enter your key first.';return again()}LIC.key=k;
+  if(AD.server){try{const j=await jf('/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k})});LIC.st=j.valid?'active':'invalid';LIC.plan=j.plan||'';msg.lic=j.valid?'Key accepted.':'That key was not accepted.'}catch(x){LIC.st='saved';msg.lic=net(x)}}else{LIC.st='saved';msg.lic='Key saved on this phone. It has not been checked.'}
+  ls.set('ie-lic',LIC);return again()}
+ if(c=='rm'){LIC={key:'',st:'none',plan:''};ls.set('ie-lic',LIC);msg.lic='Key removed.';return again()}
+ if(c=='copy'){const m=$('#cmsg'),info='Institutional Edge | '+sym+' '+tf+' | license: '+LIC.st+' | '+navigator.userAgent;try{await navigator.clipboard.writeText(info);m.textContent='Copied. Paste it into your message to support.'}catch(x){m.textContent=info}return}
+ if(c=='upd'){try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(x){}location.reload();return}
+ if(a=='setpin'){const p=V('#np');if(!/^\d{4,8}$/.test(p)){msg.pin='Use 4 to 8 digits.';return again()}ls.set('ie-adm-h',await sha(p));open=true;msg.pin='';return again()}
+ if(a=='unlock'){if(await sha(V('#ep'))==ls.get('ie-adm-h','')){open=true;msg.pin=''}else msg.pin='Wrong PIN.';return again()}
+ if(a=='lock'){open=false;return again()}
+ if(a=='ann'){ANN={on:$('#ao').checked?1:0,text:V('#at').trim()};ls.set('ie-ann',ANN);msg.ann='Saved.';return again()}
+ if(a=='savecfg'||a=='test'){AD.server=V('#sv').trim();AD.email=V('#se').trim();AD.plan=V('#sp').trim()||'One-time license';AD.token=V('#st').trim();save();
+  if(a=='test'){if(!/^https:\/\//.test(AD.server)){msg.srv='Enter an address that starts with https://';return again()}try{const j=await jf('/health');msg.srv=j.ok?'Server reached and healthy.':'Server answered, but not as expected.'}catch(x){msg.srv=net(x)}}else msg.srv='Saved.';return again()}
+ if(a=='clients'){try{const j=await jf('/clients',{headers:{Authorization:'Bearer '+AD.token}});cl=Array.isArray(j)?j:(j.clients||[]);msg.cl=cl.length+' clients loaded.'}catch(x){msg.cl=net(x)}return again()}
+ }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client or Admin: '+err.message}))}});
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client and Admin setup: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
