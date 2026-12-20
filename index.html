@@ -3,6 +3,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Institutional Edge Terminal</title>
 <meta name="claude:search" content="A trading terminal with candlestick charts, smart-money structure analysis, watchlist and backtesting. Includes a trading journal with P&amp;L, equity curve, calendar and chart screenshots.">
+<script>(function(){function show(m){var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b00020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;max-height:40vh;overflow:auto;white-space:pre-wrap';d.onclick=function(){d.remove()};(document.body||document.documentElement).appendChild(d)}d.textContent+=m+'\n(tap to close)\n'}
+addEventListener('error',function(e){show('ERROR: '+e.message+' @ line '+e.lineno+':'+e.colno)});addEventListener('unhandledrejection',function(e){show('PROMISE: '+(e.reason&&e.reason.message||e.reason))})})()</script>
 <link rel="manifest" href="manifest.json">
 <meta name="theme-color" content="#0c1522">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1125,7 +1127,7 @@ const paint=()=>{const on=anyOn();eb.textContent=on?'\uD83D\uDC41 Visible':'\uD8
 eb.addEventListener('click',()=>{HID=HID?0:1;ls.set('ie-hid',HID);sig='';try{draw()}catch(e){}paint()});
 document.addEventListener('click',()=>setTimeout(paint,0));paint()}
 /* ---- replay mode (Backtesting page): step through candles one by one ---- */
-{const REP={on:0,i:0,N:0,key:'',sp:1,tm:0,c:null};
+{const REP=window.__REP={on:0,i:0,N:0,key:'',sp:1,tm:0,c:null};
 const _genR=gen;gen=function(y,f,n){const d=_genR(y,f,n);if(REP.on&&y==sym&&f==tf){if(!REP.c||REP.c.base!==d||REP.c.n!==REP.i)REP.c={base:d,n:REP.i,arr:d.slice(0,REP.i)};return REP.c.arr}return d};
 const _atR=applyTick;applyTick=function(k,c){if(REP.on)return;return _atR(k,c)};
 box.insertAdjacentHTML('beforeend','<div id=rp style="display:none;position:absolute;left:50%;bottom:44px;transform:translateX(-50%);z-index:12;background:var(--pan);border:1px solid var(--ln);border-radius:10px;padding:6px 8px;gap:6px;align-items:center;box-shadow:0 4px 18px rgba(0,0,0,.3)"><span id=rpl class=m style="font-size:11px;color:var(--mu);min-width:62px"></span><button class=b data-rp=back aria-label="Step back">\u23ee</button><button class=b data-rp=play aria-label="Play or pause">\u25b6</button><button class=b data-rp=fwd aria-label="Step forward">\u23ed</button><select id=rps aria-label="Replay speed"><option value=1>1x</option><option value=2>2x</option><option value=5>5x</option><option value=10>10x</option></select><button class=b data-rp=exit aria-label="Exit replay">\u2715</button></div>');
@@ -1146,6 +1148,65 @@ if(!ls.get('ie-v6',0)){Object.assign(IS,{fp:6,fn:14});FRc.clear();ls.set('ie-is'
 /* scanner follows Structure Lock so direction, score and levels agree */
 scanAll=function(){return Object.keys(SYMS).map(s=>{const r=sl(s,tf),a=AN(s,tf),d=r.d,n=d.length,fb=r.fib,f=fb?{up:fb.dir>0,hi:Math.max(fb.s,fb.t),lo:Math.min(fb.s,fb.t),l71:fb.e}:null;return{s,a:Object.assign({},a,{cur:d[n-1].close,bias:r.dir}),sc:score(a,{y:s,f:tf}),d,bias:r.dir,f,chg:(d[n-1].close/d[Math.max(0,n-51)].close-1)*100}})};
 {const _pSc=panel;panel=function(){_pSc();try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const r=sl(row.dataset.s,tf),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(r.dir>0?'up':r.dir<0?'dn':'');t.textContent=r.dir>0?'BUY':r.dir<0?'SELL':'FLAT'}if(m)m.textContent=r.score})})}catch(e){}}}
+/* ---- Headway MT5 through MetaApi: Take setup orders and EA bot (isolated so a failure cannot stop the app) ---- */
+(function(){try{
+const HW=Object.assign({tok:'',acct:'',reg:'new-york',suf:'',lots:0.01,env:'demo',trade:0,ea:0,max:3},ls.get('ie-hw',{}));
+let HL=ls.get('ie-hl',[]),HST='',busy=0;
+const esc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const base=()=>'https://mt-client-api-v1.'+HW.reg+'.agiliumtrade.ai/users/current/accounts/'+encodeURIComponent(HW.acct);
+async function req(path,body){const r=await fetch(base()+path,{method:body?'POST':'GET',headers:{'auth-token':HW.tok,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});let j={};try{j=await r.json()}catch(e){}if(!r.ok)throw new Error(j.message||'HTTP '+r.status);return j}
+const ins=y=>(y=='XAUUSD'||/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y))?y+HW.suf:null;
+const dg=y=>/JPY/.test(y)?3:y=='XAUUSD'?2:5;
+async function order(su,auto){const s=ins(sym);if(!HW.tok||!HW.acct)throw new Error('Add your MetaApi token and account ID in Settings.');if(!s)throw new Error(sym+' cannot be traded here. Forex pairs and gold only.');
+ const px=D[D.length-1].close,L=su.dir>0;if(L?!(su.s<px&&px<su.t):!(su.t<px&&px<su.s))throw new Error('Price is outside the stop and target, so the order was skipped.');
+ const d=dg(sym),j=await req('/trade',{actionType:L?'ORDER_TYPE_BUY':'ORDER_TYPE_SELL',symbol:s,volume:+HW.lots,stopLoss:+su.s.toFixed(d),takeProfit:+su.t.toFixed(d)});
+ if(!(j.stringCode=='TRADE_RETCODE_DONE'||j.numericCode==10009||j.numericCode==10008))throw new Error(j.message||j.stringCode||'The order was not accepted');
+ HL.unshift({t:Date.now(),d:L?'Long':'Short',s:sym,l:+HW.lots,p:px,auto:!!auto});HL.length=Math.min(HL.length,20);ls.set('ie-hl',HL);return j}
+const key=(r,su)=>[sym,tf,su.dir,r.fib.oneB,r.fib.zeroB].join('|');
+async function eaCheck(){if(!HW.ea||!HW.tok||busy||!isLive(sym,tf)||(window.__REP&&window.__REP.on))return;const s=ins(sym);if(!s)return;
+ const r=sl(sym,tf);if(!r.fib||!r.T||r.score<O.min)return;const su=setup();if(!su||!su.locked)return;
+ const k=key(r,su),done=ls.get('ie-hk',[]);if(done.includes(k))return;
+ const day=new Date().toISOString().slice(0,10),c=ls.get('ie-hc',{d:day,n:0});if(c.d!=day){c.d=day;c.n=0}if(c.n>=HW.max)return;
+ busy=1;try{done.push(k);ls.set('ie-hk',done.slice(-200));
+  const ps=await req('/positions');if(ps.some(p=>p.symbol==s))return;
+  await order(su,1);c.n++;ls.set('ie-hc',c);toast('EA: '+(su.dir>0?'bought ':'sold ')+sym);refresh()}catch(e){toast('EA: '+e.message)}finally{busy=0}}
+function refresh(){const e=$('#hwc');if(e)e.outerHTML=card()}
+function card(){const ck=(k,l)=>'<label class=kv><span>'+l+'</span><input type=checkbox data-hw='+k+' '+(HW[k]?'checked':'')+'></label>',o=(v,t,c)=>'<option value='+v+' '+(c==v?'selected':'')+'>'+t+'</option>';
+ const day=new Date().toISOString().slice(0,10),n=(ls.get('ie-hc',{d:day,n:0}).d==day?ls.get('ie-hc',{n:0}).n:0);
+ return'<div class=card id=hwc><div class=hd>HEADWAY MT5 \u00b7 VIA METAAPI</div>'
+ +'<select data-hw=env style="width:100%;margin-top:8px">'+o('demo','Demo account',HW.env)+o('live','Live account (real money)',HW.env)+'</select>'
+ +'<input data-hw=tok type=password placeholder="MetaApi token" value="'+esc(HW.tok)+'" style="width:100%;margin-top:8px"><input data-hw=acct placeholder="MetaApi account ID" value="'+esc(HW.acct)+'" style="width:100%;margin-top:8px">'
+ +'<select data-hw=reg style="width:100%;margin-top:8px">'+o('new-york','Region: New York',HW.reg)+o('london','Region: London',HW.reg)+o('singapore','Region: Singapore',HW.reg)+'</select>'
+ +'<div class=kv><span>Symbol suffix</span><input data-hw=suf placeholder="none" value="'+esc(HW.suf)+'" style="width:90px"></div>'
+ +'<div class=kv><span>Lots per trade</span><input type=number step=0.01 min=0.01 data-hw=lots value='+HW.lots+' style="width:90px"></div>'
+ +ck('trade','Send Take setup to Headway')+ck('ea','EA bot: auto-trade new setups')
+ +'<div class=kv><span>EA max trades per day</span><input type=number min=1 max=20 data-hw=max value='+HW.max+' style="width:70px"></div>'
+ +'<button class=b data-hw-test>Test connection</button><p id=hwst style="color:var(--mu)">'+esc(HST)+'</p>'
+ +(HW.ea?'<div class=kv><span>EA running on '+sym+' '+tf+'</span><span>'+n+' of '+HW.max+' today</span></div><button class=b data-hw-stop>Stop EA now</button>':'')
+ +HL.slice(0,5).map(x=>'<div class=kv><span>'+x.d+' '+x.s+' '+x.l+(x.auto?' (EA)':'')+'</span><span>'+x.p+'</span></div>').join('')
+ +'<small style="color:var(--mu)">Connect your Headway MT5 account at metaapi.cloud first and use your demo account. The token stays in this browser only; never put it in your GitHub files. The EA works only while this app is open, on the chart you have open, and trades each setup once. Trading carries risk of loss.</small></div>'}
+{const _dc=dataCard;dataCard=function(){return _dc()+card()}}
+$('#page').addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.hw;if(!k)return;
+ if(t.type=='checkbox'){if(t.checked&&k=='ea'&&HW.env=='live'&&!confirm('This is a LIVE account. The EA will place real orders. Continue?')){t.checked=false;return}
+  if(t.checked&&k=='ea'){const r=sl(sym,tf),su=setup();if(r.fib&&su){const d=ls.get('ie-hk',[]);d.push(key(r,su));ls.set('ie-hk',d)}}HW[k]=t.checked?1:0}
+ else if(k=='lots')HW[k]=Math.max(.01,+t.value||.01);else if(k=='max')HW[k]=Math.max(1,Math.round(+t.value)||1);else HW[k]=t.value.trim();
+ ls.set('ie-hw',HW);if(k=='ea')refresh()});
+$('#page').addEventListener('click',async e=>{const t=e.target;if(!t.matches)return;
+ if(t.matches('[data-hw-stop]')){HW.ea=0;ls.set('ie-hw',HW);refresh();return}
+ if(!t.matches('[data-hw-test]'))return;const s=$('#hwst');s.textContent='Testing...';
+ try{const j=await req('/account-information');HST='Connected. Balance '+j.balance+' '+j.currency}catch(x){HST=x instanceof TypeError?'Could not reach MetaApi. It may be blocked, you may be offline, or the browser refused the request.':x.message}s.textContent=HST});
+function sheet(su){let e=$('#hwsh');if(!e){e=document.createElement('div');e.id='hwsh';document.body.appendChild(e)}
+ const L=su.dir>0,d=dg(sym),f='font:14px/1.4 system-ui,sans-serif',row=(a,b,c)=>'<div style="display:flex;justify-content:space-between;gap:10px"><span style="color:#9fb0c8">'+a+'</span><span style="font-family:ui-monospace,Menlo,monospace;color:'+(c||'#e6edf7')+'">'+b+'</span></div>',bt='height:48px;border-radius:12px;border:1px solid #22324a;font:600 15px system-ui,sans-serif;flex:1;';
+ e.style.cssText='position:fixed;inset:0;z-index:9000;background:rgba(0,0,0,.55);display:flex;align-items:flex-end';
+ e.innerHTML='<div style="width:100%;background:#111c2c;color:#e6edf7;border-top:1px solid #22324a;border-radius:20px 20px 0 0;padding:20px 18px 28px;'+f+';display:flex;flex-direction:column;gap:12px;box-sizing:border-box"><div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:20px">'+(L?'Buy ':'Sell ')+esc(sym)+'</b><span style="font-size:12px;padding:3px 10px;border-radius:99px;background:'+(HW.env=='live'?'#3a1c1c;color:#ff9a9a':'#12362f;color:#2ecfa5')+'">'+(HW.env=='live'?'Headway LIVE':'Headway demo')+'</span></div>'
+ +row('Order','Market order')+row('Lots',HW.lots)+row('Stop loss',su.s.toFixed(d),'#ff6b6b')+row('Take profit',su.t.toFixed(d),'#2ecfa5')
+ +'<div id=hwmsg style="font-size:12px;color:#9fb0c8">Stop and target are attached to the order. Orders outside them are skipped.</div><div style="display:flex;gap:10px"><button id=hwx style="'+bt+'background:#18263b;color:#e6edf7">Cancel</button><button id=hwo style="'+bt+'background:#e3b95c;color:#0c1522;border-color:#e3b95c">Confirm '+(L?'buy':'sell')+'</button></div></div>';
+ const close=()=>{e.style.display='none';e.innerHTML=''};$('#hwx').onclick=close;e.onclick=ev=>{if(ev.target==e)close()};
+ $('#hwo').onclick=async()=>{const m=$('#hwmsg');$('#hwo').disabled=true;m.textContent='Sending...';try{await order(su,0);toast('Order sent to Headway');close();refresh()}catch(x){m.style.color='#ff9a9a';m.textContent=x instanceof TypeError?'Could not reach MetaApi.':x.message;$('#hwo').disabled=false}}}
+window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-t=take],[data-cta=take]');if(!b||!HW.trade)return;const su=setup();if(!su)return;
+ if(!HW.tok||!HW.acct){toast('Add your MetaApi token and account ID in Settings.');return}sheet(su)},true);
+setInterval(()=>{eaCheck().catch(()=>{})},15000);
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Headway setup: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
