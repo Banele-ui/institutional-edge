@@ -1,0 +1,123 @@
+//@version=5
+// Structure Lock (indicator): swing fractals, break of structure (BOS), fib 1 / 0 / 0.71 levels and an alert when price touches 0.71.
+// This is an approximation of the terminal's rules, written without being able to test it in TradingView.
+indicator("Structure Lock", overlay=true, max_lines_count=200, max_labels_count=200)
+
+len = input.int(5, "Swing length", minval=2)
+lvl = input.float(0.71, "Entry level", minval=0.1, maxval=0.9, step=0.01)
+ext = input.int(10, "Lines extend (bars)", minval=1)
+showFr = input.bool(true, "Show fractals")
+
+ph = ta.pivothigh(high, len, len)
+pl = ta.pivotlow(low, len, len)
+
+var float lastH = na
+var float lastL = na
+var int lastHb = na
+var int lastLb = na
+var bool hBroken = false
+var bool lBroken = false
+var int dir = 0
+var bool active = false
+var bool trig = false
+var float sP = na
+var float tP = na
+var float eP = na
+var int sB = na
+var int tB = na
+var int setBar = na
+var line lnS = na
+var line lnT = na
+var line lnE = na
+var label lbS = na
+var label lbT = na
+var label lbE = na
+
+if not na(ph)
+    lastH := ph
+    lastHb := bar_index - len
+    hBroken := false
+if not na(pl)
+    lastL := pl
+    lastLb := bar_index - len
+    lBroken := false
+
+bearBos = not na(lastL) and not na(lastH) and not lBroken and close < lastL
+bullBos = not na(lastL) and not na(lastH) and not hBroken and close > lastH
+newSetup = false
+
+if bearBos
+    lBroken := true
+    dir := -1
+    active := true
+    trig := false
+    sP := lastH
+    sB := lastHb
+    tP := low
+    tB := bar_index
+    setBar := bar_index
+    newSetup := true
+    line.new(lastLb, lastL, bar_index, lastL, color=color.black, width=1)
+    label.new(int((lastLb + bar_index) / 2), lastL, "BOS", style=label.style_none, textcolor=color.black, size=size.small)
+else if bullBos
+    hBroken := true
+    dir := 1
+    active := true
+    trig := false
+    sP := lastL
+    sB := lastLb
+    tP := high
+    tB := bar_index
+    setBar := bar_index
+    newSetup := true
+    line.new(lastHb, lastH, bar_index, lastH, color=color.black, width=1)
+    label.new(int((lastHb + bar_index) / 2), lastH, "BOS", style=label.style_none, textcolor=color.black, size=size.small)
+else if active and not trig and dir == -1 and low < tP
+    tP := low
+    tB := bar_index
+    newSetup := true
+else if active and not trig and dir == 1 and high > tP
+    tP := high
+    tB := bar_index
+    newSetup := true
+
+if newSetup
+    eP := tP + lvl * (sP - tP)
+    line.delete(lnS)
+    line.delete(lnT)
+    line.delete(lnE)
+    label.delete(lbS)
+    label.delete(lbT)
+    label.delete(lbE)
+    xr = bar_index + ext
+    lnS := line.new(sB, sP, xr, sP, color=color.black, width=1)
+    lnT := line.new(tB, tP, xr, tP, color=color.black, width=1)
+    lnE := line.new(math.min(sB, tB), eP, xr, eP, color=#a8791f, width=1)
+    lbS := label.new(xr, sP, "1", style=label.style_none, textcolor=color.black, size=size.small)
+    lbT := label.new(xr, tP, "0", style=label.style_none, textcolor=color.black, size=size.small)
+    lbE := label.new(xr, eP, str.tostring(lvl), style=label.style_none, textcolor=#a8791f, size=size.small)
+else if active
+    line.set_x2(lnS, bar_index + ext)
+    line.set_x2(lnT, bar_index + ext)
+    line.set_x2(lnE, bar_index + ext)
+    label.set_x(lbS, bar_index + ext)
+    label.set_x(lbT, bar_index + ext)
+    label.set_x(lbE, bar_index + ext)
+
+touch = active and not trig and bar_index > setBar and ((dir == -1 and high >= eP) or (dir == 1 and low <= eP))
+if touch
+    trig := true
+invalid = active and not trig and ((dir == -1 and close > sP) or (dir == 1 and close < sP))
+if invalid
+    active := false
+finished = active and trig and ((dir == -1 and (low <= tP or high >= sP)) or (dir == 1 and (high >= tP or low <= sP)))
+if finished
+    active := false
+
+plotshape(showFr and not na(ph), "Fractal high", shape.triangledown, location.abovebar, color.black, offset=-len, size=size.tiny)
+plotshape(showFr and not na(pl), "Fractal low", shape.triangleup, location.belowbar, color.black, offset=-len, size=size.tiny)
+plotshape(touch, "Price at entry level", shape.circle, location.abovebar, color.blue, size=size.tiny)
+
+alertcondition(touch, "Price at 0.71", "Structure Lock: price touched the entry level")
+if touch
+    alert("Structure Lock: " + syminfo.ticker + " touched the " + str.tostring(lvl) + " level", alert.freq_once_per_bar)
