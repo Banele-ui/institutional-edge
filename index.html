@@ -1303,6 +1303,28 @@ $('#page').addEventListener('click',async e=>{const t=e.target,c=t.dataset&&t.da
  if(a=='clients'){try{const j=await jf('/clients',{headers:{Authorization:'Bearer '+AD.token}});cl=Array.isArray(j)?j:(j.clients||[]);msg.cl=cl.length+' clients loaded.'}catch(x){msg.cl=net(x)}return again()}
  }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client or Admin: '+err.message}))}});
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client and Admin setup: '+err.message}))}})();
+/* ---- TradingView chart page (TradingView's own embedded chart) ---- */
+(function(){try{
+const MAP={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','3h':'180','4h':'240','1D':'D','1W':'W'};
+const tvs=y=>y=='XAUUSD'||y=='XAGUSD'?'OANDA:'+y:/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?'FX:'+y:/^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)USD$/.test(y)?'BINANCE:'+y.slice(0,-3)+'USDT':y;
+const _pt=page;page=v=>v=='TradingView'?'<div class=card style="padding:8px"><div class="tradingview-widget-container" id=tvw style="height:calc(100vh - 230px);min-height:420px;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div><small style="color:var(--mu)">This is TradingView\'s own chart. Your indicators, Structure Lock and drawings from the Chart page do not show here, and it needs an internet connection. <a href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(tvs(sym))+'" target="_blank" rel="noopener">Open in TradingView</a></small></div>':_pt(v);
+PAGES.push('TradingView');IC.TradingView='\u2197';
+$('#links').innerHTML='<button class=cta data-cta=take title="Take setup"><i>+</i><span>Take setup</span></button><button class=cta2 data-cta=watch title="Watch symbol"><i>\u2605</i><span>Watch symbol</span></button><div style="height:10px"></div>'+PAGES.map(p=>`<button title="${p}" aria-label="${p}" data-v="${p}"><i>${IC[p]}</i><span>${p}</span></button>`).join('')+'<button title="Light or dark theme" data-th><i>\u25d0</i><span>Theme</span></button><button title="Collapse sidebar" data-col><i>\u2039</i><span>Collapse</span></button>';
+const _gT=go;go=function(v){_gT(v);if(v=='TradingView'){const w=$('#tvw');if(w&&!w.querySelector('script')){const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;sc.text=JSON.stringify({autosize:true,symbol:tvs(sym),interval:MAP[tf]||'15',timezone:'Etc/UTC',theme:th=='dark'?'dark':'light',style:'1',locale:'en',allow_symbol_change:true,withdateranges:true,hide_side_toolbar:false,save_image:true,calendar:false,support_host:'https://www.tradingview.com'});w.appendChild(sc)}}};
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'TradingView page: '+err.message}))}})();
+/* ---- TradingView inside the main chart area (switch button) ---- */
+(function(){try{
+const MAP={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','3h':'180','4h':'240','1D':'D','1W':'W'};
+const tvs=y=>y=='XAUUSD'||y=='XAGUSD'?'OANDA:'+y:/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?'FX:'+y:/^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)USD$/.test(y)?'BINANCE:'+y.slice(0,-3)+'USDT':y;
+const wrap=document.createElement('div');wrap.id='tvm';wrap.style.cssText='position:absolute;left:0;top:0;right:0;bottom:0;z-index:15;display:none;background:var(--bg)';
+wrap.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';box.appendChild(wrap);
+const tb=document.createElement('button');tb.id='tvt';tb.className='b';tb.setAttribute('aria-pressed','false');tb.style.cssText='position:absolute;right:8px;bottom:36px;z-index:22;height:34px;padding:0 12px;opacity:.95';box.appendChild(tb);
+let on=!!ls.get('ie-tvm',0),mk='';
+function mount(){const c=wrap.firstChild;c.querySelectorAll('script').forEach(x=>x.remove());c.firstChild.innerHTML='';const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;sc.text=JSON.stringify({autosize:true,symbol:tvs(sym),interval:MAP[tf]||'15',timezone:'Etc/UTC',theme:th=='dark'?'dark':'light',style:'1',locale:'en',allow_symbol_change:false,withdateranges:true,hide_side_toolbar:false,save_image:true,calendar:false,support_host:'https://www.tradingview.com'});c.appendChild(sc);mk=sym+tf+th}
+function upd(){wrap.style.display=on?'block':'none';tb.textContent=on?'Terminal chart':'TradingView';tb.setAttribute('aria-pressed',on);if(on&&mk!=sym+tf+th)mount()}
+tb.addEventListener('click',()=>{on=!on;ls.set('ie-tvm',on?1:0);upd()});
+setInterval(()=>{if(on&&mk!=sym+tf+th)mount()},1500);upd();
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'TradingView switch: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
