@@ -608,11 +608,11 @@ async function bFetch(y,f){let err;for(const h of ['https://data-api.binance.vis
 async function tFetch(y,f,n){const r=await fetch(`https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(TMAP[y])}&interval=${TIV[f]}&outputsize=${n||500}&timezone=UTC&apikey=${encodeURIComponent(KEY)}`),j=await r.json();if(j.status=='error'||!j.values)throw new Error(j.message||'No data returned');return j.values.slice().reverse().map(tv)}
 const agg3=a=>{const o=[];a.forEach(c=>{const t=Math.floor(c.time/10800)*10800,l=o[o.length-1];if(l&&l.time==t){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push({time:t,open:c.open,high:c.high,low:c.low,close:c.close})});return o};
 {const _bF=bFetch,_tF=tFetch;bFetch=async function(y,f){return f=='3h'?agg3(await _bF(y,f)):_bF(y,f)};tFetch=async function(y,f,n){return f=='3h'?agg3(await _tF(y,f,(n||500))):_tF(y,f,n)}}
-const mapOf=y=>SRC=='binance'?BMAP[y]:TMAP[y],getter=()=>SRC=='binance'?bFetch:tFetch;
+const mapOf=y=>SRC=='binance'?BMAP[y]:SRC=='oanda'?oMap(y):(SRC=='lse'||SRC=='fcs'||SRC=='alpha')?slash(y):TMAP[y],getter=()=>SRC=='binance'?bFetch:SRC=='oanda'?oFetch:SRC=='lse'?lFetch:SRC=='fcs'?fFetch:SRC=='alpha'?aFetch:tFetch;
 function setStatus(m){LST.msg=m;const e=$('#livestat');if(e)e.textContent=m}
 function liveStop(){if(ws){const w=ws;ws=null;try{w.close()}catch(e){}}clearInterval(tPoll);liveKey=''}
 function applyTick(key,c){const arr=LIVE.get(key);if(!arr||key!=sym+tf||SRC=='sim')return;const l=arr[arr.length-1];
- if(tf=='3h'){const bk=Math.floor(c.time/10800)*10800;c=bk==l.time?{time:bk,open:l.open,high:Math.max(l.high,c.high),low:Math.min(l.low,c.low),close:c.close}:Object.assign({},c,{time:bk})}
+ if(tf=='3h'||tf=='2h'){const bk=Math.floor(c.time/TFS[tf])*TFS[tf];c=bk==l.time?{time:bk,open:l.open,high:Math.max(l.high,c.high),low:Math.min(l.low,c.low),close:c.close}:Object.assign({},c,{time:bk})}
  if(c.time==l.time)Object.assign(l,c);else if(c.time>l.time){arr.push(c);if(arr.length>700)arr.shift()}else return;
  series.update(c);AC.delete(key);FRc.clear();if(!tickT)tickT=setTimeout(()=>{tickT=0;A=AN(sym,tf);legend();panel();sig=''},600)}
 function bWS(){const mine=new WebSocket(`wss://data-stream.binance.vision/ws/${BMAP[sym].toLowerCase()}@kline_${BIV[tf]}`),key=sym+tf;ws=mine;
@@ -622,12 +622,13 @@ async function tPollFn(){try{const r=await fetch(`https://api.twelvedata.com/tim
 async function liveStart(){const key=SRC+sym+tf;if(SRC=='sim'){liveStop();setStatus('Simulated data');return}if(key==liveKey)return;if(key==failKey&&Date.now()-failAt<60000)return;liveStop();liveKey=key;
  if(!mapOf(sym)){setStatus(sym+' has no free live feed here, so it stays simulated.');return}
  if(SRC=='twelve'&&!KEY){setStatus('Enter your Twelve Data key in Settings.');liveKey='';return}
+ {const nk=needKey();if(nk){setStatus(nk);liveKey='';return}}
  setStatus('Connecting...');
  try{const need=[...new Set([tf,tf=='1D'?'1W':'1D'])];
   await Promise.all(need.filter(f=>!LIVE.has(sym+f)).map(async f=>{LIVE.set(sym+f,await getter()(sym,f))}));
   if(key!=liveKey)return;AC.clear();FRc.clear();load();
-  if(SRC=='binance')bWS();else tPoll=setInterval(tPollFn,20000);
-  setStatus('Live: '+(SRC=='binance'?'Binance '+BMAP[sym]:'Twelve Data '+TMAP[sym]));
+  if(SRC=='binance')bWS();else if(SRC=='oanda')tPoll=setInterval(oPollFn,5000);else if(SRC=='lse')tPoll=setInterval(lPollFn,6000);else if(SRC=='twelve')tPoll=setInterval(tPollFn,20000);
+  setStatus('Live: '+(SRC=='binance'?'Binance '+BMAP[sym]:SRC=='twelve'?'Twelve Data '+TMAP[sym]:PN[SRC]+' '+mapOf(sym)+(SRC=='fcs'||SRC=='alpha'?' (no live updates, reload to refresh)':'')));
   if(SRC=='binance')Object.keys(BMAP).forEach(s=>[tf,'1D'].forEach(async f=>{if(LIVE.has(s+f))return;try{LIVE.set(s+f,await bFetch(s,f));AC.delete(s+f);panel()}catch(e){}}));
  }catch(e){liveKey='';failKey=key;failAt=Date.now();setStatus(e instanceof TypeError?'Could not reach the data provider. It is blocked in this preview, or you are offline. Showing simulated data.':'Live data error: '+e.message)}}
 function dataCard(){const o=(v,t)=>`<option value=${v} ${SRC==v?'selected':''}>${t}</option>`;
@@ -1196,6 +1197,37 @@ if(!ls.get('ie-v6',0)){Object.assign(IS,{fp:6,fn:14});FRc.clear();ls.set('ie-is'
 /* scanner follows Structure Lock so direction, score and levels agree */
 scanAll=function(){return Object.keys(SYMS).map(s=>{const r=sl(s,tf),a=AN(s,tf),d=r.d,n=d.length,fb=r.fib,f=fb?{up:fb.dir>0,hi:Math.max(fb.s,fb.t),lo:Math.min(fb.s,fb.t),l71:fb.e}:null;return{s,a:Object.assign({},a,{cur:d[n-1].close,bias:r.dir}),sc:score(a,{y:s,f:tf}),d,bias:r.dir,f,chg:(d[n-1].close/d[Math.max(0,n-51)].close-1)*100}})};
 {const _pSc=panel;panel=function(){_pSc();try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const r=sl(row.dataset.s,tf),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(r.dir>0?'up':r.dir<0?'dn':'');t.textContent=r.dir>0?'BUY':r.dir<0?'SELL':'FLAT'}if(m)m.textContent=r.score})})}catch(e){}}}
+/* ---- Extra free data providers: OANDA practice, London Strategic Edge, FCS API, Alpha Vantage ---- */
+var PK=Object.assign({oanda:'',oandaEnv:'practice',alpha:'',fcs:'',lse:''},ls.get('ie-pk',{}));
+const PN={oanda:'OANDA',lse:'London Strategic Edge',fcs:'FCS API',alpha:'Alpha Vantage'};
+const GR={'1m':'M1','5m':'M5','15m':'M15','30m':'M30','1h':'H1','2h':'H2','3h':'H3','4h':'H4','1D':'D','1W':'W'};
+const PRD={'1m':'1m','5m':'5m','15m':'15m','30m':'30m','1h':'1h','2h':'1h','3h':'1h','4h':'4h','1D':'1d','1W':'1w'};
+const slash=y=>/^[A-Z]{6}$/.test(y)?y.slice(0,3)+'/'+y.slice(3):null;
+function oMap(y){return y=='XAUUSD'?'XAU_USD':/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?y.slice(0,3)+'_'+y.slice(3):null}
+function aggN(a,sec){const o=[];a.forEach(c=>{const t=Math.floor(c.time/sec)*sec,l=o[o.length-1];if(l&&l.time==t){l.high=Math.max(l.high,c.high);l.low=Math.min(l.low,c.low);l.close=c.close}else o.push({time:t,open:c.open,high:c.high,low:c.low,close:c.close})});return o}
+const aggFor=(f,a)=>f=='2h'?aggN(a,7200):f=='3h'?aggN(a,10800):a;
+const mult=f=>f=='2h'?2:f=='3h'?3:1;
+function needKey(){if(!PK)return'';if(SRC=='oanda'&&!PK.oanda)return'Enter your OANDA token in Settings.';if(SRC=='lse'&&!PK.lse)return'Enter your London Strategic Edge key in Settings.';if(SRC=='fcs'&&!PK.fcs)return'Enter your FCS API key in Settings.';if(SRC=='alpha'&&!PK.alpha)return'Enter your Alpha Vantage key in Settings.';return''}
+async function pj(url,opt){const r=await fetch(url,opt),j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.errorMessage||j.message||j.detail||'HTTP '+r.status);return j}
+/* OANDA */
+async function oFetch(y,f,n){const h=PK.oandaEnv=='live'?'https://api-fxtrade.oanda.com':'https://api-fxpractice.oanda.com',j=await pj(h+'/v3/instruments/'+oMap(y)+'/candles?granularity='+GR[f]+'&count='+(n||500)+'&price=M',{headers:{Authorization:'Bearer '+PK.oanda,'Accept-Datetime-Format':'UNIX'}});return j.candles.map(c=>({time:Math.floor(+c.time),open:+c.mid.o,high:+c.mid.h,low:+c.mid.l,close:+c.mid.c}))}
+async function oPollFn(){try{(await oFetch(sym,tf,2)).forEach(c=>applyTick(sym+tf,c))}catch(e){}}
+/* London Strategic Edge */
+const lrow=c=>{const t=c.timestamp!=null?c.timestamp:c.time!=null?c.time:c.t,ts=typeof t=='number'?(t>1e12?Math.floor(t/1000):t):Math.floor(Date.parse(t)/1000);return{time:ts,open:+c.open,high:+c.high,low:+c.low,close:+c.close}};
+async function lget(y,f,n){const j=await pj('https://api.londonstrategicedge.com/vault/candles?symbol='+encodeURIComponent(slash(y))+'&timeframe='+PRD[f]+'&limit='+n+'&order=desc',{headers:{'x-api-key':PK.lse}}),a=Array.isArray(j)?j:(j.data||j.rows||j.candles||[]);return a.map(lrow).filter(c=>c.time>0).sort((p,q)=>p.time-q.time)}
+async function lFetch(y,f,n){return aggFor(f,await lget(y,f,(n||500)*mult(f)))}
+async function lPollFn(){try{(await lget(sym,tf,3)).forEach(c=>applyTick(sym+tf,c))}catch(e){}}
+/* FCS API (free plan is 500 calls a month, so it loads once and does not poll) */
+async function fFetch(y,f){const j=await pj('https://fcsapi.com/api-v3/forex/history?symbol='+encodeURIComponent(slash(y))+'&period='+PRD[f]+'&access_key='+encodeURIComponent(PK.fcs)),a=j.response;if(!Array.isArray(a))throw new Error(j.msg||j.message||'No data from FCS API');return aggFor(f,a.map(c=>({time:c.t!=null?+c.t:Math.floor(Date.parse(String(c.tm||c.date).replace(' ','T')+'Z')/1000),open:+(c.o!=null?c.o:c.open),high:+(c.h!=null?c.h:c.high),low:+(c.l!=null?c.l:c.low),close:+(c.c!=null?c.c:c.close)})).filter(c=>c.time>0).sort((p,q)=>p.time-q.time))}
+/* Alpha Vantage (free keys give daily and weekly forex candles only) */
+async function aFetch(y,f){if(f!='1D'&&f!='1W')throw new Error('Alpha Vantage free keys only have daily and weekly candles. Choose 1D or 1W.');const j=await pj('https://www.alphavantage.co/query?function='+(f=='1D'?'FX_DAILY':'FX_WEEKLY')+'&from_symbol='+y.slice(0,3)+'&to_symbol='+y.slice(3)+'&outputsize=compact&apikey='+encodeURIComponent(PK.alpha)),ts=j['Time Series FX (Daily)']||j['Time Series FX (Weekly)'];if(!ts)throw new Error(j.Note||j.Information||j['Error Message']||'No data from Alpha Vantage');return Object.keys(ts).sort().map(d=>({time:Math.floor(Date.parse(d+'T00:00:00Z')/1000),open:+ts[d]['1. open'],high:+ts[d]['2. high'],low:+ts[d]['3. low'],close:+ts[d]['4. close']}))}
+/* settings */
+const pEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+{const _dp=dataCard;dataCard=function(){const o=(v,t)=>'<option value='+v+' '+(SRC==v?'selected':'')+'>'+t+'</option>',inp=(k,ph)=>'<input data-pk='+k+' type=password placeholder="'+ph+'" value="'+pEsc(PK[k])+'" style="width:100%;margin-top:8px">';
+ return _dp().replace('</select>',o('oanda','OANDA practice (free demo token)')+o('lse','London Strategic Edge (free key)')+o('fcs','FCS API (free key, 500 calls a month)')+o('alpha','Alpha Vantage (free key, daily candles only)')+'</select>')
+ +'<div class=card><div class=hd>EXTRA DATA KEYS</div>'+inp('oanda','OANDA API token')+'<select data-pk=oandaEnv style="width:100%;margin-top:8px"><option value=practice '+(PK.oandaEnv!='live'?'selected':'')+'>OANDA practice account</option><option value=live '+(PK.oandaEnv=='live'?'selected':'')+'>OANDA live account (data only)</option></select>'+inp('lse','London Strategic Edge key')+inp('fcs','FCS API key')+inp('alpha','Alpha Vantage key')
+ +'<small style="color:var(--mu)">Pick a source in the list above, then paste its key here. Keys stay in this browser only; never put them in your GitHub files. OANDA covers forex pairs and gold. London Strategic Edge, FCS API and Alpha Vantage cover forex pairs only, and Alpha Vantage free keys give daily and weekly candles. Check each provider\'s terms before using free data in something you sell.</small></div>'}}
+$('#page').addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.pk;if(!k)return;PK[k]=t.value.trim();ls.set('ie-pk',PK);if(SRC=='oanda'||SRC=='lse'||SRC=='fcs'||SRC=='alpha'){liveStop();failKey='';LIVE.clear();AC.clear();FRc.clear();go(view)}});
 /* ---- Headway MT5 through MetaApi: Take setup orders (isolated so a failure cannot stop the app) ---- */
 (function(){try{
 const HW=Object.assign({tok:'',acct:'',reg:'new-york',suf:'',lots:0.01,env:'demo',trade:0},ls.get('ie-hw',{}));
@@ -1303,28 +1335,6 @@ $('#page').addEventListener('click',async e=>{const t=e.target,c=t.dataset&&t.da
  if(a=='clients'){try{const j=await jf('/clients',{headers:{Authorization:'Bearer '+AD.token}});cl=Array.isArray(j)?j:(j.clients||[]);msg.cl=cl.length+' clients loaded.'}catch(x){msg.cl=net(x)}return again()}
  }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client or Admin: '+err.message}))}});
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Client and Admin setup: '+err.message}))}})();
-/* ---- TradingView chart page (TradingView's own embedded chart) ---- */
-(function(){try{
-const MAP={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','3h':'180','4h':'240','1D':'D','1W':'W'};
-const tvs=y=>y=='XAUUSD'||y=='XAGUSD'?'OANDA:'+y:/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?'FX:'+y:/^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)USD$/.test(y)?'BINANCE:'+y.slice(0,-3)+'USDT':y;
-const _pt=page;page=v=>v=='TradingView'?'<div class=card style="padding:8px"><div class="tradingview-widget-container" id=tvw style="height:calc(100vh - 230px);min-height:420px;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div><small style="color:var(--mu)">This is TradingView\'s own chart. Your indicators, Structure Lock and drawings from the Chart page do not show here, and it needs an internet connection. <a href="https://www.tradingview.com/chart/?symbol='+encodeURIComponent(tvs(sym))+'" target="_blank" rel="noopener">Open in TradingView</a></small></div>':_pt(v);
-PAGES.push('TradingView');IC.TradingView='\u2197';
-$('#links').innerHTML='<button class=cta data-cta=take title="Take setup"><i>+</i><span>Take setup</span></button><button class=cta2 data-cta=watch title="Watch symbol"><i>\u2605</i><span>Watch symbol</span></button><div style="height:10px"></div>'+PAGES.map(p=>`<button title="${p}" aria-label="${p}" data-v="${p}"><i>${IC[p]}</i><span>${p}</span></button>`).join('')+'<button title="Light or dark theme" data-th><i>\u25d0</i><span>Theme</span></button><button title="Collapse sidebar" data-col><i>\u2039</i><span>Collapse</span></button>';
-const _gT=go;go=function(v){_gT(v);if(v=='TradingView'){const w=$('#tvw');if(w&&!w.querySelector('script')){const sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;sc.text=JSON.stringify({autosize:true,symbol:tvs(sym),interval:MAP[tf]||'15',timezone:'Etc/UTC',theme:th=='dark'?'dark':'light',style:'1',locale:'en',allow_symbol_change:true,withdateranges:true,hide_side_toolbar:false,save_image:true,calendar:false,support_host:'https://www.tradingview.com'});w.appendChild(sc)}}};
-}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'TradingView page: '+err.message}))}})();
-/* ---- TradingView inside the main chart area (switch button) ---- */
-(function(){try{
-const MAP={'1m':'1','5m':'5','15m':'15','30m':'30','1h':'60','2h':'120','3h':'180','4h':'240','1D':'D','1W':'W'};
-const tvs=y=>y=='XAUUSD'||y=='XAGUSD'?'OANDA:'+y:/^(EUR|GBP|AUD|NZD|USD|CAD|CHF|JPY){2}$/.test(y)?'FX:'+y:/^(BTC|ETH|SOL|XRP|BNB|ADA|DOGE|LTC|LINK|AVAX)USD$/.test(y)?'BINANCE:'+y.slice(0,-3)+'USDT':y;
-const wrap=document.createElement('div');wrap.id='tvm';wrap.style.cssText='position:absolute;left:0;top:0;right:0;bottom:0;z-index:15;display:none;background:var(--bg)';
-wrap.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';box.appendChild(wrap);
-const tb=document.createElement('button');tb.id='tvt';tb.className='b';tb.setAttribute('aria-pressed','false');tb.style.cssText='position:absolute;right:8px;bottom:36px;z-index:22;height:34px;padding:0 12px;opacity:.95';box.appendChild(tb);
-let on=!!ls.get('ie-tvm',0),mk='';
-function mount(){wrap.innerHTML='<div class="tradingview-widget-container" style="height:100%;width:100%"><div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>';const c=wrap.firstChild,sc=document.createElement('script');sc.src='https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';sc.async=true;sc.text=JSON.stringify({autosize:true,symbol:tvs(sym),interval:MAP[tf]||'15',timezone:'Etc/UTC',theme:th=='dark'?'dark':'light',style:'1',locale:'en',allow_symbol_change:true,withdateranges:true,hide_side_toolbar:false,save_image:true,calendar:false,support_host:'https://www.tradingview.com'});c.appendChild(sc);mk=sym+tf+th}
-function upd(){wrap.style.display=on?'block':'none';tb.textContent=on?'Terminal chart':'TradingView';tb.setAttribute('aria-pressed',on);if(on&&mk!=sym+tf+th)mount()}
-tb.addEventListener('click',()=>{on=!on;ls.set('ie-tvm',on?1:0);upd()});
-document.addEventListener('change',e=>{if(on&&e.target&&e.target.tagName=='SELECT'){mk='';setTimeout(()=>{if(on&&mk=='')mount()},250)}},true);setInterval(()=>{if(on&&mk!=sym+tf+th)mount()},500);upd();
-}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'TradingView switch: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
