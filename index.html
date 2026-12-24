@@ -627,7 +627,7 @@ async function liveStart(){const key=SRC+sym+tf;if(SRC=='sim'){liveStop();setSta
  try{const need=[...new Set([tf,tf=='1D'?'1W':'1D'])];
   await Promise.all(need.filter(f=>!LIVE.has(sym+f)).map(async f=>{LIVE.set(sym+f,await getter()(sym,f))}));
   if(key!=liveKey)return;AC.clear();FRc.clear();load();
-  if(SRC=='binance')bWS();else if(SRC=='oanda')tPoll=setInterval(oPollFn,5000);else if(SRC=='lse')tPoll=setInterval(lPollFn,6000);else if(SRC=='twelve')tPoll=setInterval(tPollFn,20000);
+  if(SRC=='binance')bWS();else if(SRC=='oanda')tPoll=setInterval(oPollFn,5000);else if(SRC=='lse'){if(PK.lse)lWS();else tPoll=setInterval(lPollFn,6000)}else if(SRC=='twelve')tPoll=setInterval(tPollFn,20000);
   setStatus('Live: '+(SRC=='binance'?'Binance '+BMAP[sym]:SRC=='twelve'?'Twelve Data '+TMAP[sym]:PN[SRC]+' '+mapOf(sym)+(SRC=='fcs'||SRC=='alpha'?' (no live updates, reload to refresh)':'')));
   if(SRC=='binance')Object.keys(BMAP).forEach(s=>[tf,'1D'].forEach(async f=>{if(LIVE.has(s+f))return;try{LIVE.set(s+f,await bFetch(s,f));AC.delete(s+f);panel()}catch(e){}}));
  }catch(e){liveKey='';failKey=key;failAt=Date.now();setStatus(e instanceof TypeError?'Could not reach the data provider. Check your connection, or the provider may be blocking the request. Showing simulated data.':'Live data error: '+e.message)}}
@@ -1217,6 +1217,16 @@ const lrow=c=>{const t=c.ts!=null?c.ts:c.timestamp!=null?c.timestamp:c.time!=nul
 var LSE_PROXY_DEFAULT='';/* put your proxy address here so every client uses it without a key */
 async function lget(y,f,n){const px=(PK.lseProxy||LSE_PROXY_DEFAULT).trim(),q='symbol='+encodeURIComponent(slash(y))+'&timeframe='+PRD[f]+'&limit='+n+'&order=desc',j=px?await pj(px.replace(/\/+$/,'')+'/candles?'+q):await pj('https://api.londonstrategicedge.com/vault/candles?'+q,{headers:{'x-api-key':PK.lse}}),a=Array.isArray(j)?j:(j.data||j.rows||j.candles||[]);return a.map(lrow).filter(c=>c.time>0).sort((p,q)=>p.time-q.time)}
 async function lFetch(y,f,n){return aggFor(f,await lget(y,f,(n||500)*mult(f)))}
+/* London Strategic Edge live prices by WebSocket (the key is sent in a message, so browsers allow it). Falls back to polling if the stream fails. */
+function lWS(){const key=sym+tf,want=slash(sym).replace('/',''),mine=new WebSocket('wss://data-ws.londonstrategicedge.com');ws=mine;let okAuth=false,fell=false;
+ const fall=()=>{if(fell||ws!==mine)return;fell=true;clearInterval(tPoll);tPoll=setInterval(lPollFn,6000)};
+ mine.onopen=()=>{try{mine.send(JSON.stringify({action:'auth',api_key:PK.lse}))}catch(e){}};
+ mine.onmessage=m=>{let j;try{j=JSON.parse(m.data)}catch(e){return}
+  if(j.type=='authenticated'){okAuth=true;try{mine.send(JSON.stringify({action:'subscribe',symbol:slash(sym)}))}catch(e){}}
+  else if(j.type=='tick'&&String(j.symbol).replace('/','').toUpperCase()==want){const p=+j.price,t=typeof j.ts=='number'?(j.ts>1e12?Math.floor(j.ts/1000):j.ts):Math.floor(Date.parse(String(j.ts).replace(' ','T').slice(0,19)+'Z')/1000),a=LIVE.get(key);if(!(p>0)||!(t>0)||!a||!a.length)return;const st=TFS[tf],bk=Math.floor(t/st)*st,l=a[a.length-1];if(bk<l.time)return;applyTick(key,bk==l.time?{time:bk,open:l.open,high:Math.max(l.high,p),low:Math.min(l.low,p),close:p}:{time:bk,open:p,high:p,low:p,close:p})}
+  else if(j.type=='error'){setStatus('London Strategic Edge: '+(j.message||'the live stream refused the connection')+'. Using slower updates.');fall()}};
+ mine.onerror=()=>{if(!okAuth)fall()};
+ mine.onclose=()=>{if(ws===mine){if(!okAuth)fall();else setTimeout(()=>{if(ws===mine&&SRC=='lse')lWS()},3000)}}}
 async function lPollFn(){try{(await lget(sym,tf,3)).forEach(c=>applyTick(sym+tf,c))}catch(e){}}
 /* FCS API (free plan is 500 calls a month, so it loads once and does not poll) */
 async function fFetch(y,f){const j=await pj('https://fcsapi.com/api-v3/forex/history?symbol='+encodeURIComponent(slash(y))+'&period='+PRD[f]+'&access_key='+encodeURIComponent(PK.fcs));let a=j.response;if(a&&!Array.isArray(a)&&typeof a=='object')a=a.candles||a.data||a.history||Object.values(a);if(a&&!Array.isArray(a)&&typeof a=='object')a=Object.values(a);const ok=Array.isArray(a)?a.filter(c=>c&&typeof c=='object'&&(c.c!=null||c.close!=null)):[];if(!ok.length)throw new Error('FCS API replied, but I could not read candles from it: '+JSON.stringify(j).slice(0,180));return aggFor(f,ok.map(c=>({time:c.t!=null?+c.t:Math.floor(Date.parse(String(c.tm||c.date||c.datetime).replace(' ','T')+'Z')/1000),open:+(c.o!=null?c.o:c.open),high:+(c.h!=null?c.h:c.high),low:+(c.l!=null?c.l:c.low),close:+(c.c!=null?c.c:c.close)})).filter(c=>c.time>0&&c.close>0).sort((p,q)=>p.time-q.time))}
