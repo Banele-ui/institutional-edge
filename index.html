@@ -1372,6 +1372,84 @@ const _gg=go;go=function(v){_gg(restricted(v)?'Dashboard':v)};
 $('#page').addEventListener('click',e=>{if(!(e.target.dataset&&e.target.dataset.sg!==undefined))return;S=null;ls.set('ie-sess',null);try{google.accounts.id.disableAutoSelect()}catch(x){}links();showGate()});
 links();if(GOOGLE_CLIENT_ID&&!live())showGate();
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Google sign-in setup: '+err.message}))}})();
+/* ---- Supply & Demand and CRT indicators (one at a time) and the scanner indicator choice ---- */
+(function(){try{
+let zInd=ls.get('ie-zi','off'),zScn=ls.get('ie-si','sl');
+const ZS=Object.assign({k:1.2,max:6,fresh:0,crtTf:'auto',mid:1},ls.get('ie-zs',{}));
+const HS={'1h':3600,'4h':14400,'1D':86400,'1W':604800},AUTO={'1m':900,'5m':3600,'15m':14400,'30m':14400,'1h':86400,'2h':86400,'3h':86400,'4h':604800,'1D':604800,'1W':604800};
+function atr(d,i,len){len=len||14;let s=0,c=0;for(let j=Math.max(1,i-len+1);j<=i;j++){const h=d[j].high,l=d[j].low,pc=d[j-1].close;s+=Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc));c++}return c?s/c:0}
+/* Supply and demand: a tight base, then one big fast candle away from it. Zones end when price closes through them. */
+function sdZones(d,k,max,fresh){const n=d.length,z=[];
+ for(let i=4;i<n;i++){const c=d[i],body=Math.abs(c.close-c.open),a=atr(d,i-1);if(!a||body<k*a)continue;const up=c.close>c.open;
+  let b0=i-1;while(b0>=i-3&&b0>=1&&Math.abs(d[b0].close-d[b0].open)<=.6*a&&(d[b0].high-d[b0].low)<=1.2*a)b0--;b0++;if(b0>=i)continue;
+  let hi=-1e18,lo=1e18,bh=-1e18,bl=1e18;for(let j=b0;j<i;j++){hi=Math.max(hi,d[j].high);lo=Math.min(lo,d[j].low);bh=Math.max(bh,Math.max(d[j].open,d[j].close));bl=Math.min(bl,Math.min(d[j].open,d[j].close))}
+  const q=up?{type:'demand',lo:lo,hi:bh}:{type:'supply',lo:bl,hi:hi};if(q.hi-q.lo<=0)continue;
+  const pz=z[z.length-1];if(pz&&pz.type==q.type&&i-pz.imp<4)continue;
+  let broken=false,touches=0,inz=false;
+  for(let j=i+1;j<n;j++){const x=d[j];if(up){if(x.close<q.lo){broken=true;break}if(x.low<=q.hi){if(!inz)touches++;inz=true}else inz=false}else{if(x.close>q.hi){broken=true;break}if(x.high>=q.lo){if(!inz)touches++;inz=true}else inz=false}}
+  if(!broken){q.start=b0;q.imp=i;q.touches=touches;z.push(q)}}
+ return z.filter(q=>!(fresh&&q.touches>0)).slice(-max)}
+/* CRT: the previous higher timeframe candle is the range. A sweep of one side that closes back inside points to the other side. */
+function crtCalc(d,tfv){const st=TFS[tfv],hs=ZS.crtTf=='auto'?AUTO[tfv]:HS[ZS.crtTf];if(!hs||!st||hs<=st||d.length<20)return null;
+ const g=[];d.forEach((c,i)=>{const b=Math.floor(c.time/hs)*hs,l=g[g.length-1];if(l&&l.b==b){l.h=Math.max(l.h,c.high);l.l=Math.min(l.l,c.low);l.e=i}else g.push({b:b,h:c.high,l:c.low,s:i,e:i})});
+ if(g.length<2)return null;const r=g[g.length-2],cu=g[g.length-1],H=r.h,L=r.l,res={H:H,L:L,mid:(H+L)/2,rs:r.s,re:r.e,dir:0,state:'watching',sw:-1,en:-1};
+ let ext=0;
+ for(let i=cu.s;i<=cu.e;i++){const c=d[i];
+  if(!res.dir){if(c.low<L&&c.high>H){res.state='unclear';break}if(c.low<L){res.dir=1;ext=c.low;res.sw=i}else if(c.high>H){res.dir=-1;ext=c.high;res.sw=i}}
+  else if(res.en<0){ext=res.dir==1?Math.min(ext,c.low):Math.max(ext,c.high)}
+  if(res.dir&&res.en<0&&((res.dir==1&&c.close>L)||(res.dir==-1&&c.close<H)))res.en=i}
+ if(res.dir){res.ext=ext;res.state=res.en<0?'sweeping':'active';
+  if(res.en>=0){res.entry=d[res.en].close;res.stop=ext;res.target=res.dir==1?H:L;
+   for(let j=res.en+1;j<d.length;j++){const x=d[j];const hitS=res.dir==1?x.low<=ext:x.high>=ext,hitT=res.dir==1?x.high>=H:x.low<=L;if(hitS){res.state='stopped';break}if(hitT){res.state='target';break}}}}
+ return res}
+const zc={};function zonesNow(){const k=sym+tf+D.length+(D[D.length-1]||{}).close+ZS.k+ZS.max+ZS.fresh;if(zc.k!==k){zc.k=k;zc.v=sdZones(D,+ZS.k,+ZS.max,+ZS.fresh)}return zc.v}
+const cc={};function crtNow(){const k=sym+tf+D.length+(D[D.length-1]||{}).close+ZS.crtTf;if(cc.k!==k){cc.k=k;cc.v=crtCalc(D,tf)}return cc.v}
+/* drawing on the chart */
+function zoneDraw(){if(HID||zInd=='off'||!D||D.length<30)return;const g=ov.getContext('2d'),W=box.clientWidth,H=box.clientHeight,kk=ov.width/W||1,ts=chart.timeScale(),R=W-chart.priceScale('right').width(),N=D.length,X=i=>ts.logicalToCoordinate(i),Y=p=>series.priceToCoordinate(p),dp=SYMS[sym]?SYMS[sym][2]:5,tags=[];
+ g.save();g.setTransform(kk,0,0,kk,0,0);g.beginPath();g.rect(0,0,R,H-ts.height());g.clip();g.font='11px '+FNT;g.textBaseline='middle';g.textAlign='left';
+ const xr=X(N+9);
+ if(zInd=='sd'){zonesNow().forEach(q=>{const x1=X(q.start),y1=Y(q.hi),y2=Y(q.lo);if(x1==null||y1==null||y2==null||xr==null)return;const xs=Math.max(0,x1),col=q.type=='demand'?'#1D9E75':'#E24B4A',top=Math.min(y1,y2),h=Math.abs(y1-y2);
+   g.globalAlpha=q.touches?.14:.24;g.fillStyle=col;g.fillRect(xs,top,xr-xs,h);g.globalAlpha=1;g.strokeStyle=col;g.lineWidth=1;g.beginPath();g.moveTo(xs,y1);g.lineTo(xr,y1);g.moveTo(xs,y2);g.lineTo(xr,y2);g.stroke();
+   g.fillStyle=col;g.fillText((q.type=='demand'?'Demand':'Supply')+' \u00b7 '+(q.touches?'tested '+q.touches:'fresh'),xs+4,h<16?top-8:top+9)})}
+ else{const r=crtNow();if(r){const xs=X(r.rs),xe=X(r.re),yH=Y(r.H),yL=Y(r.L),yM=Y(r.mid),gold='#BA7517';if(xs!=null&&xe!=null&&yH!=null&&yL!=null){
+   g.fillStyle='rgba(186,117,23,.08)';g.fillRect(xs,yH,xe-xs,yL-yH);g.strokeStyle=gold;g.lineWidth=1;g.setLineDash([4,3]);g.strokeRect(xs,yH,xe-xs,yL-yH);
+   g.setLineDash([1,3]);g.beginPath();g.moveTo(xe,yH);g.lineTo(xr,yH);g.moveTo(xe,yL);g.lineTo(xr,yL);g.stroke();
+   if(ZS.mid){g.setLineDash([6,4]);g.globalAlpha=.7;g.beginPath();g.moveTo(xs,yM);g.lineTo(xr,yM);g.stroke();g.globalAlpha=1}g.setLineDash([]);
+   g.fillStyle=gold;g.fillText('CRT high',xe+4,yH-7);g.fillText('CRT low',xe+4,yL+8);if(ZS.mid)g.fillText('50%',xe+4,yM-7);
+   tags.push({y:yH,t:r.H.toFixed(dp),f:gold},{y:yL,t:r.L.toFixed(dp),f:gold});if(ZS.mid)tags.push({y:yM,t:r.mid.toFixed(dp),f:'#6b7280'});
+   if(r.sw>=0){const sx=X(r.sw),sy=Y(r.ext);if(sx!=null&&sy!=null){g.strokeStyle='#378ADD';g.lineWidth=2;g.beginPath();g.arc(sx,sy,5,0,7);g.stroke();g.fillStyle='#378ADD';g.fillText('Sweep',sx+8,sy+(r.dir==1?10:-10))}}
+   if(r.en>=0){const ex=X(r.en),ey=Y(r.entry),ty=Y(r.target);if(ex!=null&&ey!=null&&ty!=null){const col=r.state=='stopped'?'#E24B4A':'#1D9E75',tx2=ex+70;g.strokeStyle=col;g.lineWidth=1.5;g.setLineDash([5,4]);g.beginPath();g.moveTo(ex,ey);g.lineTo(tx2,ty);g.stroke();g.setLineDash([]);
+     const an=Math.atan2(ty-ey,tx2-ex);g.fillStyle=col;g.beginPath();g.moveTo(tx2,ty);g.lineTo(tx2-9*Math.cos(an-.4),ty-9*Math.sin(an-.4));g.lineTo(tx2-9*Math.cos(an+.4),ty-9*Math.sin(an+.4));g.closePath();g.fill();
+     g.fillText(r.state=='target'?'Target hit':r.state=='stopped'?'Stopped':'Target',tx2+6,ty)}}}}}
+ g.restore();
+ if(tags.length){g.save();g.setTransform(kk,0,0,kk,0,0);g.font='11px '+FNT;g.textBaseline='middle';g.textAlign='left';tags.forEach(q=>{g.fillStyle=q.f;g.fillRect(R+1,q.y-10,W-R-2,20);g.fillStyle='#ffffff';g.fillText(q.t,R+6,q.y)});g.restore()}}
+const _dz=draw;draw=function(){_dz();try{zoneDraw()}catch(e){console.error(e)}};
+/* the indicator options inside the chart's indicator bar */
+function zbar(){const o=(v,t,c)=>'<option value='+v+' '+(String(c)==String(v)?'selected':'')+'>'+t+'</option>',ck=(k,l)=>'<label style="display:inline-flex;gap:4px;align-items:center;font-size:12px"><input type=checkbox data-zs='+k+' '+(ZS[k]?'checked':'')+'>'+l+'</label>';
+ return'<span style="flex-basis:100%;height:0"></span><span style="display:inline-flex;gap:4px;align-items:center;flex-wrap:wrap"><span style="font-size:12px;color:var(--mu)">Zones</span>'+[['off','Off'],['sd','Supply & Demand'],['crt','CRT']].map(a=>'<button class="b '+(zInd==a[0]?'on':'')+'" data-zi="'+a[0]+'">'+a[1]+'</button>').join('')
+ +(zInd=='sd'?'<select data-zs=k aria-label="Strength of the move away">'+o(1,'Move 1x',ZS.k)+o(1.2,'Move 1.2x',ZS.k)+o(1.5,'Move 1.5x',ZS.k)+o(2,'Move 2x',ZS.k)+'</select><select data-zs=max aria-label="Maximum zones">'+o(4,'4 zones',ZS.max)+o(6,'6 zones',ZS.max)+o(10,'10 zones',ZS.max)+'</select>'+ck('fresh','Fresh only')
+  :zInd=='crt'?'<select data-zs=crtTf aria-label="Range timeframe">'+o('auto','Range: auto',ZS.crtTf)+o('1h','Range: 1h',ZS.crtTf)+o('4h','Range: 4h',ZS.crtTf)+o('1D','Range: 1D',ZS.crtTf)+o('1W','Range: 1W',ZS.crtTf)+'</select>'+ck('mid','50% line'):'')+'</span>'}
+const _sz=sync;sync=function(){_sz();$('#bar').insertAdjacentHTML('beforeend',zbar())};
+window.addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-zi]');if(!b)return;e.stopImmediatePropagation();zInd=b.dataset.zi;ls.set('ie-zi',zInd);sig='';sync();try{draw()}catch(x){}},true);
+window.addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.zs;if(!k)return;ZS[k]=t.type=='checkbox'?(t.checked?1:0):(isNaN(+t.value)?t.value:+t.value);ls.set('ie-zs',ZS);sig='';try{draw()}catch(x){}},true);
+/* scanner: choose which indicator the scanner uses */
+function zScan(s,d){const n=d.length,cur=d[n-1].close,a=atr(d,n-1)||cur*.001;
+ if(zScn=='sd'){const zs=sdZones(d,+ZS.k,10,0);let best=null,bd=1e18;zs.forEach(q=>{const inside=d[n-1].low<=q.hi&&d[n-1].high>=q.lo,dist=inside?0:(q.type=='demand'?cur-q.hi:q.lo-cur);if(dist>=0&&dist<bd){bd=dist;best=q}});
+  if(!best)return{bias:0,pct:0,stage:null};const dem=best.type=='demand',entry=dem?best.hi:best.lo,stop=dem?best.lo-.1*a:best.hi+.1*a,tg=entry+3*(entry-stop),stage=bd==0?'ready':bd<=1.5*a?'forming':null;
+  return{bias:dem?1:-1,pct:stage=='ready'?(best.touches?80:92):stage=='forming'?Math.max(45,Math.round(70-bd/a*15)):0,stage:stage,entry:entry,stop:stop,target:tg,text:(dem?'Demand':'Supply')+' zone \u00b7 '+(best.touches?'tested '+best.touches:'fresh'),sub:stage=='ready'?'Price is in the zone now':stage=='forming'?'Price is approaching the zone':''}}
+ const r=crtCalc(d,tf);if(!r||!r.dir)return{bias:0,pct:0,stage:null};
+ if(r.state=='sweeping')return{bias:r.dir,pct:55,stage:'forming',entry:cur,stop:r.ext,target:r.dir==1?r.H:r.L,text:'CRT sweep of the '+(r.dir==1?'low':'high'),sub:'Waiting for a close back inside the range'};
+ if(r.state=='active'&&n-1-r.en<=8)return{bias:r.dir,pct:85,stage:'ready',entry:r.entry,stop:r.stop,target:r.target,text:'CRT sweep closed back inside',sub:'Target is the '+(r.dir==1?'high':'low')+' of the range'};
+ return{bias:r.dir,pct:0,stage:null}}
+const _scan=scanAll,_stage=stageOf,_card=card,_dash=dash,_panel=panel;
+scanAll=function(){if(zScn=='sl')return _scan();return Object.keys(SYMS).map(s=>{const d=gen(s,tf),n=d.length,z=zScan(s,d);return{s:s,a:{cur:d[n-1].close,bias:z.bias},sc:{pct:z.pct,ch:{}},d:d,bias:z.bias,f:null,z:z,chg:n>51?(d[n-1].close/d[n-51].close-1)*100:0}})};
+stageOf=function(r){return r.z?r.z.stage:_stage(r)};
+card=function(r,st){if(!r.z)return _card(r,st);const z=r.z,up=r.bias>0,dp=SYMS[r.s][2];return'<div class="fc '+(up?'long':'short')+' '+st+'" data-s="'+r.s+'"><div class=fh><b>'+r.s+'</b><span class="tg '+(up?'up':'dn')+'">'+(up?'LONG':'SHORT')+'</span><span class=stg>'+(st=='ready'?'\u25cf READY':'\u25d0 FORMING')+'</span><span style="margin-left:auto">'+spark(r.d,up)+'</span></div><div class=fbar><i style="width:'+r.sc.pct+'%"></i></div><div class=fs><span>Score '+r.sc.pct+'%</span><span>'+(SRC!='sim'&&!LIVE.has(r.s+tf)?'sim':'')+'</span></div><div class=fm>'+z.text+'</div><div class=fm>'+(z.sub||'')+'</div><div class=fl><span>Entry <b>'+z.entry.toFixed(dp)+'</b></span><span>Stop <b>'+z.stop.toFixed(dp)+'</b></span><span>Target <b>'+z.target.toFixed(dp)+'</b></span></div></div>'};
+dash=function(){return'<div class=card style="padding:10px;margin-bottom:10px"><div class=hd>SCAN WITH</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+[['sl','Structure Lock'],['sd','Supply & Demand'],['crt','CRT']].map(a=>'<button class="b '+(zScn==a[0]?'on':'')+'" data-zsi="'+a[0]+'">'+a[1]+'</button>').join('')+'</div></div>'+_dash()};
+$('#page').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-zsi]');if(!b)return;zScn=b.dataset.zsi;ls.set('ie-si',zScn);AC.clear();go('Dashboard')});
+panel=function(){_panel();if(zScn=='sl')return;try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const z=zScan(row.dataset.s,gen(row.dataset.s,tf)),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(z.bias>0?'up':z.bias<0?'dn':'');t.textContent=z.bias>0?'BUY':z.bias<0?'SELL':'FLAT'}if(m)m.textContent=z.pct})})}catch(e){}};
+window.__z={sdZones:sdZones,crtCalc:crtCalc,zScan:zScan,atr:atr};
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Zone indicators setup: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));
