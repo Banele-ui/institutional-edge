@@ -1,17 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Institutional Edge Terminal</title>
+<title>BaneleTrades</title>
 <meta name="claude:search" content="A trading terminal with candlestick charts, smart-money structure analysis, watchlist and backtesting. Includes a trading journal with P&amp;L, equity curve, calendar and chart screenshots.">
 <script>(function(){function show(m){var d=document.getElementById('errbox');if(!d){d=document.createElement('div');d.id='errbox';d.style.cssText='position:fixed;left:0;right:0;top:0;z-index:99999;background:#b00020;color:#fff;font:12px/1.4 monospace;padding:8px 10px;max-height:40vh;overflow:auto;white-space:pre-wrap';d.onclick=function(){d.remove()};(document.body||document.documentElement).appendChild(d)}d.textContent+=m+'\n(tap to close)\n'}
 addEventListener('error',function(e){show('ERROR: '+e.message+' @ line '+e.lineno+':'+e.colno)});addEventListener('unhandledrejection',function(e){show('PROMISE: '+(e.reason&&e.reason.message||e.reason))})})()</script>
 <link rel="manifest" href="manifest.json">
-<meta name="theme-color" content="#0c1522">
+<meta name="theme-color" content="#0a0a0a">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Edge">
-<link rel="apple-touch-icon" href="icon-192.png">
-<link rel="icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="BaneleTrades">
+<link rel="apple-touch-icon" href="bt-192.png">
+<link rel="icon" href="bt-192.png">
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0c1522;--pan:#111d2e;--ln:#22314a;--tx:#e6edf7;--mu:#7f90a8;--bull:#2ecfa5;--bear:#ff6b6b;--gold:#e3b95c;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -308,7 +308,7 @@ let sbc=ls.get('ie-col',false);
 function toast(m){let t=$('#toast');if(!t){t=document.createElement('div');t.id='toast';document.body.appendChild(t)}t.textContent=m;t.style.opacity=1;clearTimeout(toast.k);toast.k=setTimeout(()=>t.style.opacity=0,1800)}
 function takeSetup(){const su=setup();if(!su){toast('No setup yet on this timeframe');return}JR.unshift({d:su.dir>0?'Long':'Short',s:sym,f:tf,n:`Entry ${fp(su.e)} stop ${fp(su.s)} target ${fp(su.t)} score ${score(A,htfOf(sym,tf,A.bias)).pct}%`});ls.set('ie-jr',JR);toast('Saved to journal')}
 function ap(){$('#app').classList.toggle('col',sbc);$('[data-col] i').textContent=sbc?'›':'‹';sig=''}
-$('.logo').innerHTML='<b>IE</b><span> Institutional Edge</span>';
+$('.logo').innerHTML='<img src="bt-192.png" alt="" style="width:28px;height:28px;border-radius:7px;display:block"><span> BaneleTrades</span>';
 $('#links').innerHTML='<button class=cta data-cta=take title="Take setup"><i>+</i><span>Take setup</span></button><button class=cta2 data-cta=watch title="Watch symbol"><i>★</i><span>Watch symbol</span></button><div style="height:10px"></div>'+PAGES.map(p=>`<button title="${p}" aria-label="${p}" data-v="${p}"><i>${IC[p]}</i><span>${p}</span></button>`).join('')+'<button title="Light or dark theme" data-th><i>◐</i><span>Theme</span></button><button title="Collapse sidebar" data-col><i>‹</i><span>Collapse</span></button>';
 $('#links').onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if('th' in d){th=th=='dark'?'light':'dark';ls.set('ie-th',th);applyTh()}else if('col' in d){sbc=!sbc;ls.set('ie-col',sbc);ap()}
@@ -1051,7 +1051,7 @@ return function(){setups();render()};
 })();
 const _pj=page;page=v=>v=='Trading Journal'?'':_pj(v);
 const _gj=go;go=function(v){_gj(v);if(v=='Trading Journal'){$('#page').replaceChildren(root);jShow()}};
-/* ---- Structure Lock (replaces the old indicator) ---- */
+/* ---- BaneleTrades (replaces the old indicator) ---- */
 const SLN=['HTF alignment','Break of structure','Fib 0.71','Imbalance','Order block','Liquidity sweep','EMA trend','Volume spike'];
 const O=Object.assign({len:5,min:75,p:SLN.slice(0,4),bos:1,ch:1,imb:1,ob:1,fib:1,marks:1,vp:1,tally:1,rm:1,mit:'Full fill'},ls.get('ie-sl',{}));
 Object.keys(L).forEach(k=>L[k]=0);IS.prof=0;
@@ -1144,13 +1144,13 @@ const list=r=>O.p.map((p,i)=>`<div class=kv><span>${p}</span><span class=m>${r.p
 const head=r=>`${r.dir>0?'Buy':r.dir<0?'Sell':'No setup'} score ${r.score}/100`;
 confChips=function(){let e=$('#cf');if(!e){e=document.createElement('div');e.id='cf';box.appendChild(e)}const r=sl(sym,tf);e.innerHTML=`<b>${head(r)}</b><span>${r.T?'Running':'Waiting'}</span>${O.tally?`<span>${tally(r)}</span>`:''}`};
 const _psl=panel;panel=function(){_psl();const I=$('#intel');I.querySelector('details.an')?.remove();const t=I.querySelector('[data-tk]')?.closest('.card'),r=sl(sym,tf);
- const h=`<div class=card id=slc><div class=hd>STRUCTURE LOCK <span>${tally(r)}</span></div><p style="margin:6px 0"><b>${head(r)}</b></p>${list(r)}</div>`;t?t.insertAdjacentHTML('beforebegin',h):I.insertAdjacentHTML('afterbegin',h)};
+ const h=`<div class=card id=slc><div class=hd>BANELETRADES <span>${tally(r)}</span></div><p style="margin:6px 0"><b>${head(r)}</b></p>${list(r)}</div>`;t?t.insertAdjacentHTML('beforebegin',h):I.insertAdjacentHTML('afterbegin',h)};
 const _ssl=sync;sync=function(){_ssl();$('#bar').innerHTML=[['bos','BOS'],['ch','CHoCH'],['imb','IMB'],['ob','OB'],['fib','Fib'],['marks','TP / SL'],['vp','Volume profile'],['tally','Tally']].map(([k,n])=>`<button class="b ${O[k]?'on':''}" data-sl="${k}">${n}</button>`).join('')+`<button class="b ${L.fractal?'on':''}" data-fr>Fractals</button>`+`<button class="b ${(window.__AL||{}).on?'on':''}" data-al>Alert 0.71</button>`+'<button class=b data-t=take>Take setup</button>'};
 const slSave=()=>{ls.set('ie-sl',O);SLC.clear();load();sync();sig=''};
 $('#bar').addEventListener('click',e=>{const b=e.target.closest('[data-sl]');if(!b)return;e.stopImmediatePropagation();O[b.dataset.sl]^=1;slSave()},true);
-const _pgs=page;page=v=>{if(v=='Market Analysis'||v=='Backtesting'){const r=sl(sym,tf);return`<div class=card><b>Structure Lock, ${sym} ${tf}</b><p>${head(r)}</p>${list(r)}<p>Results on the loaded ${r.d.length} candles: ${tally(r)}</p></div>`}
+const _pgs=page;page=v=>{if(v=='Market Analysis'||v=='Backtesting'){const r=sl(sym,tf);return`<div class=card><b>BaneleTrades, ${sym} ${tf}</b><p>${head(r)}</p>${list(r)}<p>Results on the loaded ${r.d.length} candles: ${tally(r)}</p></div>`}
  if(v=='Settings'){const pick=(k,opts,val)=>`<select data-slo="${k}">${opts.map(o=>`<option ${o==val?'selected':''}>${o}</option>`).join('')}</select>`;
-  return`<div class=card><b>Structure Lock</b><div class=kv><span>Swing length</span><input type=number min=2 max=30 value=${O.len} data-slo=len style="width:70px"></div><div class=kv><span>Minimum score</span>${pick('min',[50,75,100],O.min)}</div>${O.p.map((p,i)=>`<div class=kv><span>Confluence ${i+1}</span>${pick('p'+i,SLN,p)}</div>`).join('')}<div class=kv><span>Remove IMB when mitigated</span>${pick('mit',['First touch','Halfway','Full fill','Never'],O.mit)}</div></div>${dataCard()}`}
+  return`<div class=card><b>BaneleTrades</b><div class=kv><span>Swing length</span><input type=number min=2 max=30 value=${O.len} data-slo=len style="width:70px"></div><div class=kv><span>Minimum score</span>${pick('min',[50,75,100],O.min)}</div>${O.p.map((p,i)=>`<div class=kv><span>Confluence ${i+1}</span>${pick('p'+i,SLN,p)}</div>`).join('')}<div class=kv><span>Remove IMB when mitigated</span>${pick('mit',['First touch','Halfway','Full fill','Never'],O.mit)}</div></div>${dataCard()}`}
  return _pgs(v)};
 $('#page').addEventListener('change',e=>{const k=e.target.dataset.slo,v=e.target.value;if(!k)return;if(k=='len')O.len=Math.max(2,Math.min(30,Math.round(+v)||5));else if(k=='min')O.min=+v;else if(k=='mit')O.mit=v;else O.p[+k[1]]=v;slSave()});
 /* ---- one-tap show / hide for all indicators ---- */
@@ -1194,7 +1194,7 @@ const _prp=page;page=v=>{const h=_prp(v);if(v!='Backtesting')return h;const a=_g
 $('#page').addEventListener('click',e=>{const t=e.target;if(t.id=='rpgo'){const v=($('#rpd')||{}).value||'';rpStart(Date.parse(v+(v.length==16?':00':'')+'Z')/1000)}else if(t.id=='rpx'){rpExit();go('Backtesting')}});
 }
 if(!ls.get('ie-v6',0)){Object.assign(IS,{fp:6,fn:14});FRc.clear();ls.set('ie-is',IS);ls.set('ie-v6',1)}
-/* scanner follows Structure Lock so direction, score and levels agree */
+/* scanner follows BaneleTrades so direction, score and levels agree */
 scanAll=function(){return Object.keys(SYMS).map(s=>{const r=sl(s,tf),a=AN(s,tf),d=r.d,n=d.length,fb=r.fib,f=fb?{up:fb.dir>0,hi:Math.max(fb.s,fb.t),lo:Math.min(fb.s,fb.t),l71:fb.e}:null;return{s,a:Object.assign({},a,{cur:d[n-1].close,bias:r.dir}),sc:score(a,{y:s,f:tf}),d,bias:r.dir,f,chg:(d[n-1].close/d[Math.max(0,n-51)].close-1)*100}})};
 {const _pSc=panel;panel=function(){_pSc();try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const r=sl(row.dataset.s,tf),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(r.dir>0?'up':r.dir<0?'dn':'');t.textContent=r.dir>0?'BUY':r.dir<0?'SELL':'FLAT'}if(m)m.textContent=r.score})})}catch(e){}}}
 /* ---- Extra free data providers: OANDA practice, London Strategic Edge, FCS API, Alpha Vantage ---- */
@@ -1238,7 +1238,7 @@ const pEsc=t=>String(t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 {const _dp=dataCard;dataCard=function(){const o=(v,t)=>'<option value='+v+' '+(SRC==v?'selected':'')+'>'+t+'</option>',inp=(k,ph)=>'<input data-pk='+k+' type=password placeholder="'+ph+'" value="'+pEsc(PK[k])+'" style="width:100%;margin-top:8px">';
  return _dp().replace('</select>',o('lse','London Strategic Edge (free key)')+o('fcs','FCS API (free key, 500 calls a month)')+o('alpha','Alpha Vantage (free key, daily candles only)')+'</select>')
  +'<div class=card><div class=hd>EXTRA DATA KEYS</div>'+inp('lse','London Strategic Edge key')+'<input data-pk=lseProxy type=text placeholder="Proxy address (optional, from your Cloudflare Worker)" value="'+pEsc(PK.lseProxy||'')+'" style="width:100%;margin-top:8px">'+inp('fcs','FCS API key')+inp('alpha','Alpha Vantage key')
- +'<button class=b data-pktest style="margin-top:8px">Test data source</button><p id=pkst style="color:var(--mu)"></p><small style="color:var(--mu)">Pick a source in the list above, then paste its key here. Keys stay in this browser only; never put them in your GitHub files. London Strategic Edge, FCS API and Alpha Vantage cover forex pairs, and Alpha Vantage free keys give daily and weekly candles. Check each provider\'s terms before using free data in something you sell.</small></div>'}}
+ +'<label class=kv style="margin-top:8px"><span>Smooth one-off price spikes</span><input type=checkbox data-zf '+((window.__zf?window.__zf():1)?'checked':'')+'></label><button class=b data-pktest style="margin-top:8px">Test data source</button><p id=pkst style="color:var(--mu)"></p><small style="color:var(--mu)">Pick a source in the list above, then paste its key here. Keys stay in this browser only; never put them in your GitHub files. London Strategic Edge, FCS API and Alpha Vantage cover forex pairs, and Alpha Vantage free keys give daily and weekly candles. Check each provider\'s terms before using free data in something you sell.</small></div>'}}
 $('#page').addEventListener('click',async e=>{if(!(e.target.dataset&&e.target.dataset.pktest!==undefined))return;const m=$('#pkst');if(SRC=='sim'||SRC=='binance'||SRC=='twelve'){m.textContent='Choose London Strategic Edge, FCS API or Alpha Vantage in the data source list first.';return}const nk=needKey();if(nk){m.textContent=nk;return}m.textContent='Testing...';try{const a=await getter()(sym,tf=="2h"||tf=="3h"?'1h':tf,2);m.textContent=a&&a.length?'Working. Latest close '+a[a.length-1].close+' ('+a.length+' candles).':'Connected, but no candles came back for '+sym+'.'}catch(x){m.textContent=x.message}});
 $('#page').addEventListener('change',e=>{const t=e.target,k=t.dataset&&t.dataset.pk;if(!k)return;PK[k]=t.value.trim();ls.set('ie-pk',PK);if(SRC=='oanda'||SRC=='lse'||SRC=='fcs'||SRC=='alpha'){liveStop();failKey='';LIVE.clear();AC.clear();FRc.clear();go(view)}});
 /* ---- Headway MT5 through MetaApi: Take setup orders (isolated so a failure cannot stop the app) ---- */
@@ -1293,8 +1293,8 @@ const AL=window.__AL=Object.assign({on:0},ls.get('ie-al',{}));
 function beep(){try{const a=new(window.AudioContext||window.webkitAudioContext)(),o=a.createOscillator(),g=a.createGain();o.frequency.value=880;g.gain.value=.15;o.connect(g);g.connect(a.destination);o.start();setTimeout(()=>{o.stop();a.close()},350)}catch(e){}}
 async function notify(title,body){try{navigator.vibrate&&navigator.vibrate([200,100,200])}catch(e){}beep();toast(title);
  if(!('Notification' in window)||Notification.permission!='granted')return;
- try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&reg.showNotification){await reg.showNotification(title,{body:body,icon:'icon-192.png',badge:'icon-192.png',tag:'ie-71',renotify:true});return}}catch(e){}
- try{new Notification(title,{body:body,icon:'icon-192.png'})}catch(e){}}
+ try{const reg=await navigator.serviceWorker.getRegistration();if(reg&&reg.showNotification){await reg.showNotification(title,{body:body,icon:'bt-192.png',badge:'bt-badge.png',tag:'ie-71',renotify:true});return}}catch(e){}
+ try{new Notification(title,{body:body,icon:'bt-192.png'})}catch(e){}}
 function check(){if(!AL.on||(window.__REP&&window.__REP.on)||!D||!D.length)return;const r=sl(sym,tf);if(!r.fib)return;const lv=r.fib.e,c=D[D.length-1];
  if(!(c.low<=lv&&lv<=c.high))return;const k=[sym,tf,r.fib.dir,r.fib.oneB,r.fib.zeroB].join('|'),d=ls.get('ie-alk',[]);if(d.includes(k))return;d.push(k);ls.set('ie-alk',d.slice(-200));
  notify(sym+' '+tf+': price at 0.71',(r.fib.dir>0?'Buy':'Sell')+' setup level '+lv.toFixed(SYMS[sym][2])+' was touched. Last price '+c.close.toFixed(SYMS[sym][2]))}
@@ -1337,7 +1337,7 @@ $('#page').addEventListener('click',async e=>{const t=e.target,c=t.dataset&&t.da
   if(AD.server){try{const j=await jf('/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key:k})});LIC.st=j.valid?'active':'invalid';LIC.plan=j.plan||'';msg.lic=j.valid?'Key accepted.':'That key was not accepted.'}catch(x){LIC.st='saved';msg.lic=net(x)}}else{LIC.st='saved';msg.lic='Key saved on this phone. It has not been checked.'}
   ls.set('ie-lic',LIC);return again()}
  if(c=='rm'){LIC={key:'',st:'none',plan:''};ls.set('ie-lic',LIC);msg.lic='Key removed.';return again()}
- if(c=='copy'){const m=$('#cmsg'),info='Institutional Edge | '+sym+' '+tf+' | license: '+LIC.st+' | '+navigator.userAgent;try{await navigator.clipboard.writeText(info);m.textContent='Copied. Paste it into your message to support.'}catch(x){m.textContent=info}return}
+ if(c=='copy'){const m=$('#cmsg'),info='BaneleTrades | '+sym+' '+tf+' | license: '+LIC.st+' | '+navigator.userAgent;try{await navigator.clipboard.writeText(info);m.textContent='Copied. Paste it into your message to support.'}catch(x){m.textContent=info}return}
  if(c=='upd'){try{const r=await navigator.serviceWorker.getRegistration();if(r)await r.update()}catch(x){}location.reload();return}
  if(a=='setpin'){const p=V('#np');if(!/^\d{4,8}$/.test(p)){msg.pin='Use 4 to 8 digits.';return again()}ls.set('ie-adm-h',await sha(p));open=true;msg.pin='';return again()}
  if(a=='unlock'){if(await sha(V('#ep'))==ls.get('ie-adm-h','')){open=true;msg.pin=''}else msg.pin='Wrong PIN.';return again()}
@@ -1357,11 +1357,11 @@ const role=()=>!GOOGLE_CLIENT_ID?'admin':(live()&&ADMIN_EMAILS.includes(S.email)
 const restricted=v=>role()!='admin'&&(v=='Admin'||v=='Settings');
 const ex=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const gate=document.createElement('div');gate.id='gate';gate.style.cssText='position:fixed;left:0;top:0;right:0;bottom:0;z-index:100000;background:var(--bg,#0c1522);color:var(--tx,#e6edf7);display:none;align-items:center;justify-content:center;flex-direction:column;gap:16px;padding:24px;text-align:center;font:14px/1.5 system-ui,sans-serif';
-gate.innerHTML='<div style="font-size:22px;font-weight:700">Institutional Edge</div><div style="max-width:320px">Sign in with your Google account to use the terminal.</div><div id=gbtn></div><div id=gmsg style="color:#d93025;min-height:20px"></div><small style="max-width:320px;opacity:.75">Not financial advice. Trading carries a high risk of loss.</small>';document.body.appendChild(gate);
+gate.innerHTML='<img src="bt-192.png" alt="" style="width:72px;height:72px;border-radius:16px"><div style="font-size:22px;font-weight:700">BaneleTrades</div><div style="max-width:320px">Sign in with your Google account to use the terminal.</div><div id=gbtn></div><div id=gmsg style="color:#d93025;min-height:20px"></div><small style="max-width:320px;opacity:.75">Not financial advice. Trading carries a high risk of loss.</small>';document.body.appendChild(gate);
 function loadGIS(cb){if(window.google&&google.accounts&&google.accounts.id)return cb();const sc=document.createElement('script');sc.src='https://accounts.google.com/gsi/client';sc.async=true;sc.onload=cb;sc.onerror=()=>{$('#gmsg').textContent='Could not load Google sign-in. Check your connection and reload.'};document.head.appendChild(sc)}
 function jwt(t){try{const p=t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/');return JSON.parse(decodeURIComponent(atob(p).split('').map(c=>'%'+c.charCodeAt(0).toString(16).padStart(2,'0')).join('')))}catch(e){return null}}
 function onCred(r){const p=jwt(r&&r.credential);if(!p||p.aud!==GOOGLE_CLIENT_ID||!p.email_verified||p.exp*1000<Date.now()){$('#gmsg').textContent='That sign-in could not be verified. Please try again.';return}
- S={email:String(p.email).toLowerCase(),name:p.name||'',pic:p.picture||'',t:Date.now()};ls.set('ie-sess',S);gate.style.display='none';links();go(restricted(view)?'Dashboard':view)}
+ S={email:String(p.email).toLowerCase(),name:p.name||'',pic:p.picture||'',cred:r.credential,t:Date.now()};ls.set('ie-sess',S);gate.style.display='none';links();go(restricted(view)?'Dashboard':view)}
 function showGate(){gate.style.display='flex';loadGIS(()=>{google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:onCred});google.accounts.id.renderButton($('#gbtn'),{theme:'filled_blue',size:'large',shape:'pill',text:'signin_with'})})}
 function links(){const vis=PAGES.filter(p=>!restricted(p));$('#links').innerHTML='<button class=cta data-cta=take title="Take setup"><i>+</i><span>Take setup</span></button><button class=cta2 data-cta=watch title="Watch symbol"><i>\u2605</i><span>Watch symbol</span></button><div style="height:10px"></div>'+vis.map(p=>`<button title="${p}" aria-label="${p}" data-v="${p}"><i>${IC[p]}</i><span>${p}</span></button>`).join('')+'<button title="Light or dark theme" data-th><i>\u25d0</i><span>Theme</span></button><button title="Collapse sidebar" data-col><i>\u2039</i><span>Collapse</span></button>'}
 function account(){const u=live()?S:null;return'<div class=card><b>Your account</b>'+(GOOGLE_CLIENT_ID?(u?'<div class=kv><span>Signed in as</span><span>'+ex(u.email)+'</span></div>'+(u.name?'<div class=kv><span>Name</span><span>'+ex(u.name)+'</span></div>':'')+'<div class=kv><span>Role</span><span>'+role()+'</span></div><button class=b data-sg>Sign out</button>':'<p>You are not signed in.</p>'):'<p>Google sign-in is not set up yet, so the app is open to everyone.</p>')+'</div>'}
@@ -1370,6 +1370,7 @@ function setup(){return'<div class=card><b>Google sign-in</b><div class=kv><span
 const _pg=page;page=v=>restricted(v)?'<div class=card><b>Not available</b><p>This section is only for the admin.</p></div>':v=='Client'?account()+(role()=='admin'?'':dataBox())+_pg(v):v=='Admin'?setup()+_pg(v):_pg(v);
 const _gg=go;go=function(v){_gg(restricted(v)?'Dashboard':v)};
 $('#page').addEventListener('click',e=>{if(!(e.target.dataset&&e.target.dataset.sg!==undefined))return;S=null;ls.set('ie-sess',null);try{google.accounts.id.disableAutoSelect()}catch(x){}links();showGate()});
+window.__role=role;window.__links=links;window.__cred=()=>S&&S.cred;
 links();if(GOOGLE_CLIENT_ID&&!live())showGate();
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Google sign-in setup: '+err.message}))}})();
 /* ---- Supply & Demand and CRT indicators (one at a time) and the scanner indicator choice ---- */
@@ -1379,6 +1380,7 @@ const ZS=Object.assign({k:1.2,max:6,fresh:0,crtTf:'auto',mid:1},ls.get('ie-zs',{
 const HS={'1h':3600,'4h':14400,'1D':86400,'1W':604800},AUTO={'1m':900,'5m':3600,'15m':14400,'30m':14400,'1h':86400,'2h':86400,'3h':86400,'4h':604800,'1D':604800,'1W':604800};
 function atr(d,i,len){len=len||14;let s=0,c=0;for(let j=Math.max(1,i-len+1);j<=i;j++){const h=d[j].high,l=d[j].low,pc=d[j-1].close;s+=Math.max(h-l,Math.abs(h-pc),Math.abs(l-pc));c++}return c?s/c:0}
 /* Supply and demand: a tight base, then one big fast candle away from it. Zones end when price closes through them. */
+function mergeZ(z){const out=[];z.forEach(q=>{const m=out.find(o=>o.type==q.type&&Math.min(o.hi,q.hi)-Math.max(o.lo,q.lo)>.3*Math.min(o.hi-o.lo,q.hi-q.lo));if(m){m.lo=Math.min(m.lo,q.lo);m.hi=Math.max(m.hi,q.hi);m.start=Math.min(m.start,q.start);m.touches=Math.max(m.touches,q.touches)}else out.push(Object.assign({},q))});return out}
 function sdZones(d,k,max,fresh){const n=d.length,z=[];
  for(let i=4;i<n;i++){const c=d[i],body=Math.abs(c.close-c.open),a=atr(d,i-1);if(!a||body<k*a)continue;const up=c.close>c.open;
   let b0=i-1;while(b0>=i-3&&b0>=1&&Math.abs(d[b0].close-d[b0].open)<=.6*a&&(d[b0].high-d[b0].low)<=1.2*a)b0--;b0++;if(b0>=i)continue;
@@ -1388,7 +1390,7 @@ function sdZones(d,k,max,fresh){const n=d.length,z=[];
   let broken=false,touches=0,inz=false;
   for(let j=i+1;j<n;j++){const x=d[j];if(up){if(x.close<q.lo){broken=true;break}if(x.low<=q.hi){if(!inz)touches++;inz=true}else inz=false}else{if(x.close>q.hi){broken=true;break}if(x.high>=q.lo){if(!inz)touches++;inz=true}else inz=false}}
   if(!broken){q.start=b0;q.imp=i;q.touches=touches;z.push(q)}}
- return z.filter(q=>!(fresh&&q.touches>0)).slice(-max)}
+ return mergeZ(z).filter(q=>!(fresh&&q.touches>0)).slice(-max)}
 /* CRT: the previous higher timeframe candle is the range. A sweep of one side that closes back inside points to the other side. */
 function crtCalc(d,tfv){const st=TFS[tfv],hs=ZS.crtTf=='auto'?AUTO[tfv]:HS[ZS.crtTf];if(!hs||!st||hs<=st||d.length<20)return null;
  const g=[];d.forEach((c,i)=>{const b=Math.floor(c.time/hs)*hs,l=g[g.length-1];if(l&&l.b==b){l.h=Math.max(l.h,c.high);l.l=Math.min(l.l,c.low);l.e=i}else g.push({b:b,h:c.high,l:c.low,s:i,e:i})});
@@ -1405,12 +1407,12 @@ function crtCalc(d,tfv){const st=TFS[tfv],hs=ZS.crtTf=='auto'?AUTO[tfv]:HS[ZS.cr
 const zc={};function zonesNow(){const k=sym+tf+D.length+(D[D.length-1]||{}).close+ZS.k+ZS.max+ZS.fresh;if(zc.k!==k){zc.k=k;zc.v=sdZones(D,+ZS.k,+ZS.max,+ZS.fresh)}return zc.v}
 const cc={};function crtNow(){const k=sym+tf+D.length+(D[D.length-1]||{}).close+ZS.crtTf;if(cc.k!==k){cc.k=k;cc.v=crtCalc(D,tf)}return cc.v}
 /* drawing on the chart */
-function zoneDraw(){if(HID||zInd=='off'||!D||D.length<30)return;const g=ov.getContext('2d'),W=box.clientWidth,H=box.clientHeight,kk=ov.width/W||1,ts=chart.timeScale(),R=W-chart.priceScale('right').width(),N=D.length,X=i=>ts.logicalToCoordinate(i),Y=p=>series.priceToCoordinate(p),dp=SYMS[sym]?SYMS[sym][2]:5,tags=[];
+function zoneDraw(){if(HID||zInd=='off'||!D||D.length<30)return;const g=ov.getContext('2d'),W=box.clientWidth,H=box.clientHeight,kk=ov.width/W||1,ts=chart.timeScale(),R=W-chart.priceScale('right').width(),N=D.length,X=i=>ts.logicalToCoordinate(i),Y=p=>series.priceToCoordinate(p),dp=SYMS[sym]?SYMS[sym][2]:5,tags=[],labs=[];
  g.save();g.setTransform(kk,0,0,kk,0,0);g.beginPath();g.rect(0,0,R,H-ts.height());g.clip();g.font='11px '+FNT;g.textBaseline='middle';g.textAlign='left';
  const xr=X(N+9);
- if(zInd=='sd'){zonesNow().forEach(q=>{const x1=X(q.start),y1=Y(q.hi),y2=Y(q.lo);if(x1==null||y1==null||y2==null||xr==null)return;const xs=Math.max(0,x1),col=q.type=='demand'?'#1D9E75':'#E24B4A',top=Math.min(y1,y2),h=Math.abs(y1-y2);
+ if(zInd=='sd'){zonesNow().forEach(q=>{const x1=X(q.start),y1=Y(q.hi),y2=Y(q.lo);if(x1==null||y1==null||y2==null||xr==null)return;if(x1>R-14)return;const xs=Math.max(0,x1),col=q.type=='demand'?'#1D9E75':'#E24B4A',top=Math.min(y1,y2),h=Math.abs(y1-y2);
    g.globalAlpha=q.touches?.14:.24;g.fillStyle=col;g.fillRect(xs,top,xr-xs,h);g.globalAlpha=1;g.strokeStyle=col;g.lineWidth=1;g.beginPath();g.moveTo(xs,y1);g.lineTo(xr,y1);g.moveTo(xs,y2);g.lineTo(xr,y2);g.stroke();
-   g.fillStyle=col;g.fillText((q.type=='demand'?'Demand':'Supply')+' \u00b7 '+(q.touches?'tested '+q.touches:'fresh'),xs+4,h<16?top-8:top+9)})}
+   const lab=(q.type=='demand'?'Demand':'Supply')+' \u00b7 '+(q.touches?'tested '+q.touches:'fresh'),tw=g.measureText(lab).width+8,lx=Math.min(Math.max(4,xs+4),R-tw-2);let ly=h<16?top-9:top+10;for(let t=0;t<3;t++){if(labs.some(o=>Math.abs(o.y-ly)<12&&lx<o.x+o.w&&lx+tw>o.x))ly+=13;else break}labs.push({x:lx,y:ly,w:tw});g.fillStyle=th=='dark'?'rgba(19,23,34,.75)':'rgba(255,255,255,.78)';g.fillRect(lx-3,ly-7,tw,14);g.fillStyle=col;g.fillText(lab,lx,ly)})}
  else{const r=crtNow();if(r){const xs=X(r.rs),xe=X(r.re),yH=Y(r.H),yL=Y(r.L),yM=Y(r.mid),gold='#BA7517';if(xs!=null&&xe!=null&&yH!=null&&yL!=null){
    g.fillStyle='rgba(186,117,23,.08)';g.fillRect(xs,yH,xe-xs,yL-yH);g.strokeStyle=gold;g.lineWidth=1;g.setLineDash([4,3]);g.strokeRect(xs,yH,xe-xs,yL-yH);
    g.setLineDash([1,3]);g.beginPath();g.moveTo(xe,yH);g.lineTo(xr,yH);g.moveTo(xe,yL);g.lineTo(xr,yL);g.stroke();
@@ -1445,11 +1447,75 @@ const _scan=scanAll,_stage=stageOf,_card=card,_dash=dash,_panel=panel;
 scanAll=function(){if(zScn=='sl')return _scan();return Object.keys(SYMS).map(s=>{const d=gen(s,tf),n=d.length,z=zScan(s,d);return{s:s,a:{cur:d[n-1].close,bias:z.bias},sc:{pct:z.pct,ch:{}},d:d,bias:z.bias,f:null,z:z,chg:n>51?(d[n-1].close/d[n-51].close-1)*100:0}})};
 stageOf=function(r){return r.z?r.z.stage:_stage(r)};
 card=function(r,st){if(!r.z)return _card(r,st);const z=r.z,up=r.bias>0,dp=SYMS[r.s][2];return'<div class="fc '+(up?'long':'short')+' '+st+'" data-s="'+r.s+'"><div class=fh><b>'+r.s+'</b><span class="tg '+(up?'up':'dn')+'">'+(up?'LONG':'SHORT')+'</span><span class=stg>'+(st=='ready'?'\u25cf READY':'\u25d0 FORMING')+'</span><span style="margin-left:auto">'+spark(r.d,up)+'</span></div><div class=fbar><i style="width:'+r.sc.pct+'%"></i></div><div class=fs><span>Score '+r.sc.pct+'%</span><span>'+(SRC!='sim'&&!LIVE.has(r.s+tf)?'sim':'')+'</span></div><div class=fm>'+z.text+'</div><div class=fm>'+(z.sub||'')+'</div><div class=fl><span>Entry <b>'+z.entry.toFixed(dp)+'</b></span><span>Stop <b>'+z.stop.toFixed(dp)+'</b></span><span>Target <b>'+z.target.toFixed(dp)+'</b></span></div></div>'};
-dash=function(){return'<div class=card style="padding:10px;margin-bottom:10px"><div class=hd>SCAN WITH</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+[['sl','Structure Lock'],['sd','Supply & Demand'],['crt','CRT']].map(a=>'<button class="b '+(zScn==a[0]?'on':'')+'" data-zsi="'+a[0]+'">'+a[1]+'</button>').join('')+'</div></div>'+_dash()};
+dash=function(){return'<div class=card style="padding:10px;margin-bottom:10px"><div class=hd>SCAN WITH</div><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+[['sl','BaneleTrades'],['sd','Supply & Demand'],['crt','CRT']].map(a=>'<button class="b '+(zScn==a[0]?'on':'')+'" data-zsi="'+a[0]+'">'+a[1]+'</button>').join('')+'</div></div>'+_dash()};
 $('#page').addEventListener('click',e=>{const b=e.target.closest&&e.target.closest('[data-zsi]');if(!b)return;zScn=b.dataset.zsi;ls.set('ie-si',zScn);AC.clear();go('Dashboard')});
 panel=function(){_panel();if(zScn=='sl')return;try{document.querySelectorAll('#intel .card').forEach(c=>{const h=c.querySelector('.hd');if(!h||h.textContent.indexOf('SCANNER')!=0)return;c.querySelectorAll('.sc[data-s]').forEach(row=>{const z=zScan(row.dataset.s,gen(row.dataset.s,tf)),t=row.querySelector('.tg'),m=row.querySelector('span.m');if(t){t.className='tg '+(z.bias>0?'up':z.bias<0?'dn':'');t.textContent=z.bias>0?'BUY':z.bias<0?'SELL':'FLAT'}if(m)m.textContent=z.pct})})}catch(e){}};
 window.__z={sdZones:sdZones,crtCalc:crtCalc,zScan:zScan,atr:atr};
 }catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Zone indicators setup: '+err.message}))}})();
+/* ---- Smooth one-off price spikes in live data (a wick more than 4 normal ranges past both neighbours is trimmed) ---- */
+(function(){try{
+let ZF=ls.get('ie-zf',1);window.__zf=()=>ZF;
+const oh=c=>c.oh!==undefined?c.oh:c.high,ol=c=>c.ol!==undefined?c.ol:c.low;
+function despike(d){const n=d.length;if(n<20)return;const key=n+':'+ZF+':'+d[n-2].close+':'+d[n-3].close;if(d.__ds===key)return;d.__ds=key;
+ for(let i=1;i<n-1;i++){const c=d[i];let s=0,k=0;for(let j=Math.max(0,i-14);j<i;j++){s+=oh(d[j])-ol(d[j]);k++}const a=k?s/k:0;if(!a)continue;
+  let H=oh(c),L=ol(c);if(ZF){const top=Math.max(c.open,c.close),bot=Math.min(c.open,c.close),rH=Math.max(oh(d[i-1]),oh(d[i+1]),top),rL=Math.min(ol(d[i-1]),ol(d[i+1]),bot);if(H-rH>4*a)H=rH+a;if(rL-L>4*a)L=rL-a}
+  if(H!==c.high||L!==c.low){if(c.oh===undefined){c.oh=c.high;c.ol=c.low}c.high=H;c.low=L}}}
+const _gz=gen;gen=function(y,f,n){const d=_gz(y,f,n);if(SRC!='sim'&&d&&d.length)despike(d);return d};
+document.addEventListener('change',e=>{if(!(e.target.dataset&&e.target.dataset.zf!==undefined))return;ZF=e.target.checked?1:0;ls.set('ie-zf',ZF);LIVE.forEach(a=>{delete a.__ds});AC.clear();FRc.clear();SLC.clear();load();sig=''},true);
+window.__zfx={despike:despike};
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'Spike smoothing setup: '+err.message}))}})();
+/* ---- AI Agent section ---- */
+(function(){try{
+const AI_PROXY_DEFAULT='';/* put your AI proxy address here so clients can chat without a key */
+const AI=Object.assign({proxy:'',key:'',model:'claude-sonnet-5-6',ctx:1,jr:1},ls.get('ie-ai',{}));
+let MSG=ls.get('ie-aim',[]),busy=false;
+const ex=t=>String(t==null?'':t).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const admin=()=>(window.__role?window.__role():'admin')=='admin';
+const proxy=()=>(AI.proxy||AI_PROXY_DEFAULT||'').trim().replace(/\/+$/,'');
+const ready=()=>!!(proxy()||AI.key.trim());
+const SYS="You are the assistant inside BaneleTrades, a charting terminal. Explain what the terminal's indicators show (BaneleTrades: break of structure, CHoCH, the 0.71 fib, imbalances and order blocks; Supply and Demand zones; CRT range sweeps) and help the user understand the chart, their trading journal and trading ideas. Use only the context you are given and say so when data is missing. You are not a financial adviser: never tell the user to buy or sell, never give personal advice, and never present a price target as a prediction or promise. When you discuss a setup, describe what the rules show, what would invalidate it, and the risks. Keep replies short (under 150 words unless asked for more) and in plain language. Remind the user that trading carries a high risk of loss when it is relevant.";
+const r5=(v,dp)=>typeof v=='number'?+v.toFixed(dp):v;
+function context(){const c={};try{const dp=(typeof SYMS!='undefined'&&SYMS[sym])?SYMS[sym][2]:5;c.symbol=sym;c.timeframe=tf;c.dataSource=SRC;
+ if(D&&D.length){c.lastPrice=r5(D[D.length-1].close,dp);c.last30Candles=D.slice(-30).map(k=>[r5(k.open,dp),r5(k.high,dp),r5(k.low,dp),r5(k.close,dp)]);c.candleFormat='open,high,low,close, oldest first'}
+ try{const r=sl(sym,tf);c.structureLock={direction:r.dir>0?'long':r.dir<0?'short':'none',score:r.score,fib:r.fib?{stop:r5(r.fib.s,dp),target:r5(r.fib.t,dp),entry071:r5(r.fib.e,dp)}:null}}catch(e){}
+ if(window.__z&&D&&D.length>30){try{c.supplyDemandZones=window.__z.sdZones(D,1.2,6,0).map(q=>({type:q.type,low:r5(q.lo,dp),high:r5(q.hi,dp),tested:q.touches}))}catch(e){}try{const q=window.__z.crtCalc(D,tf);if(q)c.crt={state:q.state,high:r5(q.H,dp),low:r5(q.L,dp),direction:q.dir>0?'long':q.dir<0?'short':'none',entry:q.entry!=null?r5(q.entry,dp):null,stop:q.stop!=null?r5(q.stop,dp):null,target:q.target!=null?r5(q.target,dp):null}}catch(e){}}
+ }catch(e){}
+ if(AI.jr){try{const j=JSON.parse(localStorage.getItem('trading-journal-v1')||'{}'),t=(j.trades||[]).slice(-30);if(t.length){const rs=x=>x.res||'Unknown';c.journal={tradesShown:t.length,wins:t.filter(x=>rs(x)=='Win').length,losses:t.filter(x=>rs(x)=='Loss').length,breakeven:t.filter(x=>rs(x)=='Breakeven').length,recent:t.slice(-8).map(x=>({date:x.date,symbol:x.sym,side:x.side,result:rs(x),note:String(x.note||'').slice(0,80)}))}}}catch(e){}}
+ return c}
+async function call(){const body={model:AI.model,max_tokens:700,system:SYS+(AI.ctx?'\n\nCurrent terminal context (JSON):\n'+JSON.stringify(context()):'\n\nThe user chose not to share terminal data.'),messages:MSG.slice(-10).map(m=>({role:m.r=='ai'?'assistant':'user',content:m.t}))};
+ const px=proxy();let r;
+ try{r=px?await fetch(px+'/chat',{method:'POST',headers:Object.assign({'content-type':'application/json'},window.__cred&&window.__cred()?{Authorization:'Bearer '+window.__cred()}:{}),body:JSON.stringify(body)}):await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'x-api-key':AI.key.trim(),'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true','content-type':'application/json'},body:JSON.stringify(body)})}
+ catch(e){throw new Error('Could not reach the AI service. Check your connection, or the address may be blocked.')}
+ const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(r.status==401?(j.error&&j.error.message)||'Your sign-in expired. Sign out and sign in again.':(j.error&&j.error.message)||'The AI service returned an error ('+r.status+').');
+ return(j.content||[]).filter(b=>b.type=='text').map(b=>b.text).join('\n').trim()||'(No reply)'}
+function bubbles(){if(!MSG.length)return'<div style="color:var(--mu);padding:8px">Ask about your chart, the indicators or your journal. Try one of the questions above.</div>';
+ return MSG.map(m=>'<div style="display:flex;justify-content:'+(m.r=='me'?'flex-end':'flex-start')+';margin:6px 0"><div style="max-width:88%;padding:8px 12px;border-radius:12px;white-space:pre-wrap;line-height:1.45;'+(m.r=='me'?'background:var(--gold,#e3b95c);color:#0c1522':'background:var(--pan);border:1px solid var(--ln)')+'">'+ex(m.t).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'</div></div>').join('')+(busy?'<div style="color:var(--mu);padding:4px 8px">Thinking...</div>':'')}
+function refresh(){const l=$('#ailog');if(l){l.innerHTML=bubbles();l.scrollTop=l.scrollHeight}const b=$('#aisend');if(b)b.disabled=busy}
+function pageHtml(){const chips=['Explain this setup','What does the scanner mean?','Review my recent trades','How does CRT work?','What would invalidate this setup?'];
+ return'<div class=card><b>AI Agent</b><p style="color:var(--mu);margin:6px 0">An assistant that explains your chart, indicators and journal. It is for learning, not financial advice, and it can be wrong.</p>'
+ +'<label class=kv><span>Share chart and indicator data</span><input type=checkbox data-ai=ctx '+(AI.ctx?'checked':'')+'></label><label class=kv><span>Include my journal summary</span><input type=checkbox data-ai=jr '+(AI.jr?'checked':'')+'></label></div>'
+ +(ready()?'':'<div class=card><b>Not set up yet</b><p style="color:var(--mu)">'+(admin()?'Add an AI proxy address or your own key in Setup below.':'Your admin has not switched the AI agent on yet.')+'</p></div>')
+ +'<div class=card><div style="display:flex;gap:6px;flex-wrap:wrap">'+chips.map(c=>'<button class=b data-aq="'+ex(c)+'">'+ex(c)+'</button>').join('')+'</div>'
+ +'<div id=ailog style="height:min(46vh,420px);overflow-y:auto;margin-top:10px;font-size:14px">'+bubbles()+'</div>'
+ +'<div style="display:flex;gap:6px;margin-top:8px"><textarea id=aitext rows=2 placeholder="Ask the agent..." style="flex:1;resize:none"></textarea><button class=b id=aisend data-ai=send style="min-width:70px">Send</button></div>'
+ +'<button class=b data-ai=clear style="margin-top:8px">Clear chat</button></div>'
+ +(admin()?'<div class=card><b>Setup (admin only)</b><input data-ais=proxy placeholder="AI proxy address (recommended)" value="'+ex(AI.proxy)+'" style="width:100%;margin-top:8px"><input data-ais=key type=password placeholder="Or your Anthropic API key (stored on this device)" value="'+ex(AI.key)+'" style="width:100%;margin-top:8px"><select data-ais=model style="width:100%;margin-top:8px"><option value=claude-sonnet-5-6 '+(AI.model=='claude-sonnet-5-6'?'selected':'')+'>Claude Sonnet 5.6 (best answers)</option><option value=claude-haiku-5-5 '+(AI.model=='claude-haiku-5-5'?'selected':'')+'>Claude Haiku 5.5 (faster, cheaper)</option></select><small style="color:var(--mu)">A proxy keeps your key off the phone and out of GitHub, and lets clients use the agent. A key typed here works only on this device and is visible to anyone who uses it. Anthropic charges for every message.</small></div>':'')}
+async function send(text){text=String(text||'').trim();if(!text||busy)return;if(!ready()){toast('The AI agent is not set up yet.');return}
+ MSG.push({r:'me',t:text});busy=true;refresh();
+ try{const a=await call();MSG.push({r:'ai',t:a})}catch(e){MSG.push({r:'ai',t:'Sorry: '+e.message})}
+ busy=false;MSG=MSG.slice(-30);ls.set('ie-aim',MSG);refresh()}
+const _pa=page;page=v=>v=='AI Agent'?pageHtml():_pa(v);
+PAGES.push('AI Agent');IC['AI Agent']='\u2726';
+if(window.__links)window.__links();else $('#links').insertAdjacentHTML('afterbegin','');
+const _ga=go;go=function(v){_ga(v);if(v=='AI Agent')setTimeout(refresh,0)};
+$('#page').addEventListener('click',e=>{const t=e.target,q=t.dataset&&t.dataset.aq,a=t.dataset&&t.dataset.ai;
+ if(q!=null&&q!==undefined&&t.dataset.aq){send(q);return}
+ if(a=='send'){const x=$('#aitext');const v=x.value;x.value='';send(v)}
+ else if(a=='clear'){MSG=[];ls.set('ie-aim',MSG);refresh()}});
+$('#page').addEventListener('keydown',e=>{if(e.target.id=='aitext'&&e.key=='Enter'&&!e.shiftKey){e.preventDefault();const v=e.target.value;e.target.value='';send(v)}});
+$('#page').addEventListener('change',e=>{const t=e.target,a=t.dataset&&t.dataset.ai,s2=t.dataset&&t.dataset.ais;if(a=='ctx'||a=='jr'){AI[a]=t.checked?1:0;ls.set('ie-ai',AI)}if(s2){AI[s2]=t.value.trim();ls.set('ie-ai',AI);if(s2!='model')go('AI Agent')}});
+window.__ai={context:context};
+}catch(err){window.dispatchEvent(new ErrorEvent('error',{message:'AI Agent setup: '+err.message}))}})();
 applyTh();sync();go('Chart');}
 function ld(u,f){const s=document.createElement('script');s.src=u;s.onload=start;s.onerror=f;document.head.appendChild(s)}
 ld('https://cdnjs.cloudflare.com/ajax/libs/lightweight-charts/4.1.3/lightweight-charts.standalone.production.js',()=>ld('https://cdn.jsdelivr.net/npm/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js',()=>{document.getElementById('intel').textContent='Chart library failed to load. Check your connection and reload.'}));

@@ -1,21 +1,21 @@
 {
- "name": "Institutional Edge Terminal",
- "short_name": "Edge",
+ "name": "BaneleTrades",
+ "short_name": "BaneleTrades",
  "start_url": "./",
  "scope": "./",
  "display": "standalone",
  "orientation": "any",
- "background_color": "#0c1522",
- "theme_color": "#0c1522",
+ "background_color": "#0a0a0a",
+ "theme_color": "#0a0a0a",
  "icons": [
   {
-   "src": "icon-192.png",
+   "src": "bt-192.png",
    "sizes": "192x192",
    "type": "image/png",
    "purpose": "any maskable"
   },
   {
-   "src": "icon-512.png",
+   "src": "bt-512.png",
    "sizes": "512x512",
    "type": "image/png",
    "purpose": "any maskable"
